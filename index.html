@@ -100,6 +100,10 @@
             Leitura automática disponível para: <strong class="text-slate-700">UFSC (CAGR)</strong>
           </span>
         </div>
+        <button onclick="abrirCalculadoraNotas()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm font-semibold hover:bg-emerald-100 transition self-start">
+          <span>📊 Calculadora de Notas</span>
+          <span class="text-[10px] uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded">PRO</span>
+        </button>
         <button onclick="abrirPlanejador()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition self-start">
           <span>🗓️ Planejar até a Formatura</span>
           <span class="text-[10px] uppercase tracking-wider bg-indigo-500 px-1.5 py-0.5 rounded">PRO</span>
@@ -119,7 +123,7 @@
               <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Disciplinas Optativas</h3>
               <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-600 text-white">PRO</span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">Clique para expandir/recolher e gerenciar seus créditos optativos (1 crédito = 18 H/A).</p>
+            <p id="optSubtituloUnidade" class="text-xs text-slate-500 mt-0.5">Clique para expandir/recolher e gerenciar seus créditos optativos (1 crédito = 18 H/A).</p>
           </div>
         </div>
 
@@ -161,6 +165,49 @@
       </div>
     </div>
   </footer>
+
+  <!-- Modal: Calculadora de Notas do Semestre (PRO) -->
+  <div id="modalCalculadoraNotas" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-extrabold text-slate-900">📊 Calculadora de Notas do Semestre</h2>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-600 text-white">PRO</span>
+          </div>
+          <p class="text-xs text-slate-500">Configure os pesos de cada matéria (ou importe do Plano de Ensino / Turma) e veja quanto falta para passar.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+            <label for="inputMediaAlvoNotas" class="font-semibold text-slate-600">Média alvo:</label>
+            <input id="inputMediaAlvoNotas" type="number" step="0.05" min="1" max="10" value="5.75" onchange="alterarMediaAlvoNotas(this.value)" class="w-16 font-extrabold text-indigo-700 focus:outline-none text-right" />
+          </div>
+          <button type="button" onclick="sincronizarComPlanejadorNotas()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
+            🔄 Puxar do Próximo Semestre
+          </button>
+          <button onclick="fecharModal('modalCalculadoraNotas')" class="p-2 text-slate-400 hover:text-slate-700 text-lg font-bold" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+
+      <!-- Barra de Adição Rápida de Disciplina na Calculadora -->
+      <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
+        <select id="selectAdicionarMateriaNota" class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800">
+          <option value="">+ Adicionar disciplina manualmente na calculadora...</option>
+        </select>
+        <button type="button" onclick="adicionarMateriaNaCalculadora()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+          + Incluir Disciplina
+        </button>
+      </div>
+
+      <input type="file" id="inputPlanoEnsinoPdf" accept=".pdf,application/pdf" class="hidden" onchange="processarPlanoEnsinoPdf(event)" />
+
+      <!-- Cards das Disciplinas -->
+      <div id="conteudoCalculadoraNotas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll">
+        <!-- Renderizado via JS -->
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Planejador Multi-Semestres até a Formatura -->
   <div id="modalPlanejador" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-40 flex items-center justify-center p-4">
@@ -339,7 +386,7 @@
             </div>
             <ul class="text-xs text-slate-600 space-y-2 mb-6">
               <li>✓ Leitura automática do Histórico PDF (UFSC)</li>
-              <li>✓ Controle de créditos de Disciplinas Optativas</li>
+              <li>✓ Calculadora de Notas colaborativa e leitura de Plano de Ensino</li>
               <li>✓ Simulador Multi-Semestres com horários e prioridade (Art. 42)</li>
               <li>✓ Sincronização na nuvem PC + Celular</li>
             </ul>
@@ -360,7 +407,7 @@
             </div>
             <ul class="text-xs text-slate-600 space-y-2 mb-6">
               <li>✓ Tudo do Passe Semestral</li>
-              <li>✓ Previsão de formatura (obrigatórias + optativas)</li>
+              <li>✓ Controle de créditos de Disciplinas Optativas</li>
               <li>✓ Economia de 12% no ano letivo</li>
             </ul>
           </div>
@@ -628,6 +675,9 @@
     let faseRegularAluno = null;
     let optativasConcluidas = [];
     let semestresPlanejados = [];
+    let notasMaterias = [];
+    let formulasTurmasCache = {};
+    let materiaAlvoPdfPlano = null;
     let ofertasTurmasCache = [];
     let semestreReferenciaTurmas = '';
     let usuarioAtual = null;
@@ -648,6 +698,13 @@
       '6': 'Sex',
       '7': 'Sáb'
     };
+
+    function obterHorasPorCredito() {
+      if (cursoAtual?.universidade && cursoAtual.universidade.toUpperCase().startsWith('IFSC')) {
+        return 20;
+      }
+      return 18;
+    }
 
     function escaparHtml(str) {
       return String(str ?? '')
@@ -937,8 +994,8 @@
       faseRegularAluno = null;
       optativasConcluidas = [];
       semestresPlanejados = [];
+      notasMaterias = [];
 
-      // Carrega metadados locais opcionais do histórico (reprovações FS/FI e fase regular — armazenados apenas no dispositivo por privacidade LGPD)
       const salvoLocal = localStorage.getItem('fx_' + id);
       if (salvoLocal) {
         try {
@@ -946,6 +1003,7 @@
           reprovadasFS = new Set(parsedLocal.reprovadasFS || []);
           reprovadasFI = new Set(parsedLocal.reprovadasFI || []);
           faseRegularAluno = parsedLocal.faseRegularAluno || null;
+          if (Array.isArray(parsedLocal.notasMaterias)) notasMaterias = parsedLocal.notasMaterias;
         } catch (_) {}
       }
 
@@ -961,6 +1019,17 @@
           aprovadas = new Set(data.aprovadas || []);
           optativasConcluidas = Array.isArray(data.optativas_feitas) ? data.optativas_feitas : [];
           semestresPlanejados = data.semestres_planejados || [];
+        }
+
+        const { data: notasRow } = await supabaseClient
+          .from('notas_alunos')
+          .select('materias_notas')
+          .eq('user_id', usuarioAtual.id)
+          .eq('curriculo_id', id)
+          .single();
+
+        if (notasRow && Array.isArray(notasRow.materias_notas)) {
+          notasMaterias = notasRow.materias_notas;
         }
       } else if (salvoLocal) {
         const parsed = JSON.parse(salvoLocal);
@@ -1004,7 +1073,8 @@
         reprovadasFI: Array.from(reprovadasFI),
         faseRegularAluno,
         optativasConcluidas,
-        semestresPlanejados
+        semestresPlanejados,
+        notasMaterias
       };
       localStorage.setItem('fx_' + cursoAtual.id, JSON.stringify(payloadLocal));
 
@@ -1015,6 +1085,22 @@
           aprovadas: payloadLocal.aprovadas,
           optativas_feitas: payloadLocal.optativasConcluidas,
           semestres_planejados: payloadLocal.semestresPlanejados,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id,curriculo_id' });
+      }
+    }
+
+    async function salvarNotasAluno() {
+      if (!cursoAtual) return;
+      const salvoLocal = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+      salvoLocal.notasMaterias = notasMaterias;
+      localStorage.setItem('fx_' + cursoAtual.id, JSON.stringify(salvoLocal));
+
+      if (usuarioAtual) {
+        await supabaseClient.from('notas_alunos').upsert({
+          user_id: usuarioAtual.id,
+          curriculo_id: cursoAtual.id,
+          materias_notas: notasMaterias,
           updated_at: new Date().toISOString()
         }, { onConflict: 'user_id,curriculo_id' });
       }
@@ -1134,7 +1220,13 @@
     function renderizarOptativas() {
       const secao = document.getElementById('secaoOptativas');
       const conteudo = document.getElementById('conteudoOptativas');
+      const subEl = document.getElementById('optSubtituloUnidade');
       if (!secao || !conteudo || !cursoAtual) return;
+
+      const horasPorCred = obterHorasPorCredito();
+      if (subEl) {
+        subEl.textContent = `Clique para expandir/recolher e gerenciar seus créditos optativos (1 crédito = ${horasPorCred} H/A).`;
+      }
 
       const metaOptHa = Number(cursoAtual?.complementares?.optativas_ha || 0);
       if (metaOptHa <= 0 && optativasConcluidas.length === 0) {
@@ -1145,8 +1237,8 @@
       secao.classList.remove('hidden');
 
       const haFeita = optativasConcluidas.reduce((acc, o) => acc + Number(o.ha || 0), 0);
-      const credFeitos = Math.round(haFeita / 18);
-      const metaCred = Math.round(metaOptHa / 18);
+      const credFeitos = Math.round(haFeita / horasPorCred);
+      const metaCred = Math.round(metaOptHa / horasPorCred);
       const pct = metaOptHa > 0 ? Math.min(100, Math.round((haFeita / metaOptHa) * 100)) : 100;
 
       document.getElementById('optPct').textContent = pct + '%';
@@ -1176,14 +1268,14 @@
       const disponiveisDropdown = listaCatalogoOpt.filter(o => !codigosJaAdicionados.has((o.codigo || '').toUpperCase()));
 
       const optionsCatalogo = disponiveisDropdown.map(o => {
-        const cred = o.aulas || Math.round((o.ha || 0) / 18);
+        const cred = o.aulas || Math.round((o.ha || 0) / horasPorCred);
         return `<option value="${escaparHtml(o.codigo)}">${escaparHtml(o.codigo)} — ${escaparHtml(o.nome)} (${cred} créd. · ${o.ha} H/A)</option>`;
       }).join('');
 
       const temCatalogo = disponiveisDropdown.length > 0;
 
       const cardsOptativas = optativasConcluidas.map((o, idx) => {
-        const cred = o.aulas || Math.round((o.ha || 0) / 18);
+        const cred = o.aulas || Math.round((o.ha || 0) / horasPorCred);
         return `
           <div class="rounded-xl border border-indigo-200 bg-indigo-50/40 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
@@ -1213,17 +1305,16 @@
             </button>
           </div>
 
-          <!-- Campos manuais para optativas livres ou de outros departamentos -->
           <div id="boxOptativaManual" class="${temCatalogo ? 'hidden' : ''} grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
             <input id="optManualCodigo" type="text" maxlength="15" placeholder="Código (ex: EMB5009)" class="sm:col-span-3 text-xs uppercase bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800" />
             <input id="optManualNome" type="text" placeholder="Nome da disciplina optativa" class="sm:col-span-6 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800" />
             <select id="optManualCreditos" class="sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-slate-800">
-              <option value="2">2 créditos (36 H/A)</option>
-              <option value="3">3 créditos (54 H/A)</option>
-              <option value="4" selected>4 créditos (72 H/A)</option>
-              <option value="5">5 créditos (90 H/A)</option>
-              <option value="6">6 créditos (108 H/A)</option>
-              <option value="1">1 crédito (18 H/A)</option>
+              <option value="2">2 créditos (${2 * horasPorCred} H/A)</option>
+              <option value="3">3 créditos (${3 * horasPorCred} H/A)</option>
+              <option value="4" selected>4 créditos (${4 * horasPorCred} H/A)</option>
+              <option value="5">5 créditos (${5 * horasPorCred} H/A)</option>
+              <option value="6">6 créditos (${6 * horasPorCred} H/A)</option>
+              <option value="1">1 crédito (${1 * horasPorCred} H/A)</option>
             </select>
           </div>
         </form>
@@ -1246,6 +1337,7 @@
       e.preventDefault();
       if (!cursoAtual || planoUsuario === 'gratis') return;
 
+      const horasPorCred = obterHorasPorCredito();
       const sel = document.getElementById('selectOptativaCatalogo');
       if (!sel || !sel.value) {
         alert('Selecione uma disciplina optativa na lista ou escolha a opção manual.');
@@ -1256,7 +1348,7 @@
         const codigo = (document.getElementById('optManualCodigo')?.value || '').trim().toUpperCase() || 'OPT-LIVRE';
         const nome = (document.getElementById('optManualNome')?.value || '').trim();
         const aulas = Number(document.getElementById('optManualCreditos')?.value || 4);
-        const ha = aulas * 18;
+        const ha = aulas * horasPorCred;
 
         if (!nome) {
           alert('Digite o nome da disciplina optativa.');
@@ -1280,7 +1372,7 @@
           return;
         }
 
-        const aulas = item.aulas || Math.round((item.ha || 0) / 18);
+        const aulas = item.aulas || Math.round((item.ha || 0) / horasPorCred);
         optativasConcluidas.push({
           codigo: item.codigo,
           nome: item.nome,
@@ -1380,6 +1472,459 @@
     }
 
     // =========================================================================
+    // CALCULADORA DE NOTAS COLABORATIVA & LEITURA DE PLANO DE ENSINO (PRO)
+    // =========================================================================
+    async function abrirCalculadoraNotas() {
+      if (planoUsuario === 'gratis') {
+        abrirModalPlanos();
+        return;
+      }
+      if (!cursoAtual) return;
+
+      const mediaPadrao = Number(cursoAtual.media_aprovacao || (cursoAtual.universidade?.toUpperCase().startsWith('IFSC') ? 7.0 : 5.75));
+      const inputMedia = document.getElementById('inputMediaAlvoNotas');
+      if (inputMedia) inputMedia.value = mediaPadrao.toFixed(2);
+
+      // Se a lista de notas estiver vazia mas o usuário já planejou o Próximo Semestre, importa automaticamente
+      if (notasMaterias.length === 0 && semestresPlanejados.length > 0 && semestresPlanejados[0].materias?.length > 0) {
+        importarMateriasDoPrimeiroSemestre(false);
+      }
+
+      popularSelectMateriasCalculadora();
+      await carregarFormulasTurmasDoSemestre();
+      renderizarCalculadoraNotas();
+      document.getElementById('modalCalculadoraNotas').classList.remove('hidden');
+    }
+
+    function popularSelectMateriasCalculadora() {
+      const sel = document.getElementById('selectAdicionarMateriaNota');
+      if (!sel || !cursoAtual) return;
+
+      const jaNaCalc = new Set(notasMaterias.map(m => m.codigo));
+      const todas = [
+        ...(cursoAtual.disciplinas || []).map(d => ({ codigo: d.codigo, nome: d.nome, tag: `${d.fase}ªF` })),
+        ...(cursoAtual.optativas || []).map(o => ({ codigo: o.codigo, nome: o.nome, tag: 'Opt' }))
+      ].filter(item => !jaNaCalc.has(item.codigo));
+
+      sel.innerHTML = `<option value="">+ Adicionar disciplina manualmente na calculadora...</option>` +
+        todas.map(item => `<option value="${escaparHtml(item.codigo)}">${escaparHtml(item.codigo)} (${item.tag}) — ${escaparHtml(item.nome)}</option>`).join('');
+    }
+
+    function importarMateriasDoPrimeiroSemestre(notificar = true) {
+      const sem0 = semestresPlanejados[0];
+      if (!sem0 || !sem0.materias || sem0.materias.length === 0) {
+        if (notificar) alert('Adicione disciplinas no "Próximo Semestre (1)" dentro de Planejar até a Formatura primeiro.');
+        return;
+      }
+
+      const disciplinas = cursoAtual?.disciplinas || [];
+      const optativas = cursoAtual?.optativas || [];
+      const existentes = new Set(notasMaterias.map(m => m.codigo));
+      let adicionadas = 0;
+
+      sem0.materias.forEach(cod => {
+        const turmaEscolhida = sem0.turmas?.[cod] || '';
+        const jaExiste = notasMaterias.find(m => m.codigo === cod);
+        if (jaExiste) {
+          if (turmaEscolhida && !jaExiste.turma) jaExiste.turma = turmaEscolhida;
+          return;
+        }
+        const info = disciplinas.find(d => d.codigo === cod) || optativas.find(o => o.codigo === cod) || { codigo: cod, nome: cod };
+        notasMaterias.push({
+          codigo: cod,
+          nome: info.nome,
+          turma: turmaEscolhida,
+          avaliacoes: [
+            { nome: 'P1', peso: 0.35, nota: '' },
+            { nome: 'P2', peso: 0.35, nota: '' },
+            { nome: 'P3 / Trab.', peso: 0.30, nota: '' }
+          ]
+        });
+        adicionadas++;
+      });
+
+      salvarNotasAluno();
+      if (notificar) {
+        popularSelectMateriasCalculadora();
+        carregarFormulasTurmasDoSemestre().then(() => renderizarCalculadoraNotas());
+        alert(adicionadas > 0
+          ? `✅ ${adicionadas} disciplina(s) sincronizada(s) do Próximo Semestre!`
+          : 'Todas as disciplinas do Próximo Semestre já estão na calculadora.');
+      }
+    }
+
+    async function sincronizarComPlanejadorNotas() {
+      importarMateriasDoPrimeiroSemestre(true);
+    }
+
+    async function adicionarMateriaNaCalculadora() {
+      const sel = document.getElementById('selectAdicionarMateriaNota');
+      const cod = sel?.value;
+      if (!cod) return;
+
+      if (notasMaterias.some(m => m.codigo === cod)) return;
+
+      const info = (cursoAtual?.disciplinas || []).find(d => d.codigo === cod) ||
+        (cursoAtual?.optativas || []).find(o => o.codigo === cod) ||
+        { codigo: cod, nome: cod };
+
+      const turmaPlanejada = semestresPlanejados[0]?.turmas?.[cod] || '';
+
+      notasMaterias.push({
+        codigo: cod,
+        nome: info.nome,
+        turma: turmaPlanejada,
+        avaliacoes: [
+          { nome: 'P1', peso: 0.50, nota: '' },
+          { nome: 'P2', peso: 0.50, nota: '' }
+        ]
+      });
+
+      await salvarNotasAluno();
+      popularSelectMateriasCalculadora();
+      await carregarFormulasTurmasDoSemestre();
+      renderizarCalculadoraNotas();
+    }
+
+    async function removerMateriaCalculadora(idx) {
+      notasMaterias.splice(idx, 1);
+      await salvarNotasAluno();
+      popularSelectMateriasCalculadora();
+      renderizarCalculadoraNotas();
+    }
+
+    async function carregarFormulasTurmasDoSemestre() {
+      formulasTurmasCache = {};
+      if (!cursoAtual || notasMaterias.length === 0) return;
+
+      const codigos = [...new Set(notasMaterias.map(m => m.codigo))];
+      const { data, error } = await supabaseClient
+        .from('formulas_turmas')
+        .select('*')
+        .eq('universidade', cursoAtual.universidade)
+        .eq('campus', cursoAtual.campus)
+        .in('disciplina_codigo', codigos);
+
+      if (error || !data) return;
+
+      data.forEach(row => {
+        const chaveExata = `${row.disciplina_codigo}_${row.turma}`;
+        const chaveGeral = `${row.disciplina_codigo}_GERAL`;
+        formulasTurmasCache[chaveExata] = row;
+        if (!formulasTurmasCache[chaveGeral]) formulasTurmasCache[chaveGeral] = row;
+      });
+    }
+
+    function alterarMediaAlvoNotas() {
+      renderizarCalculadoraNotas();
+    }
+
+    function adicionarAvaliacaoMateria(matIdx) {
+      const mat = notasMaterias[matIdx];
+      if (!mat) return;
+      const proxNum = mat.avaliacoes.length + 1;
+      mat.avaliacoes.push({ nome: `Aval. ${proxNum}`, peso: 0.25, nota: '' });
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function removerAvaliacaoMateria(matIdx, avIdx) {
+      const mat = notasMaterias[matIdx];
+      if (!mat || mat.avaliacoes.length <= 1) return;
+      mat.avaliacoes.splice(avIdx, 1);
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function atualizarCampoAvaliacao(matIdx, avIdx, campo, valor) {
+      const mat = notasMaterias[matIdx];
+      if (!mat || !mat.avaliacoes[avIdx]) return;
+
+      if (campo === 'nome') {
+        mat.avaliacoes[avIdx].nome = valor;
+      } else if (campo === 'peso') {
+        const num = parseFloat(String(valor).replace(',', '.'));
+        // Aceita tanto formato decimal (0.35) quanto percentual (35)
+        mat.avaliacoes[avIdx].peso = isNaN(num) ? 0 : (num > 1 ? num / 100 : num);
+      } else if (campo === 'nota') {
+        const limpo = String(valor).trim().replace(',', '.');
+        mat.avaliacoes[avIdx].nota = limpo === '' ? '' : Math.min(10, Math.max(0, parseFloat(limpo)));
+      } else if (campo === 'turma') {
+        mat.turma = String(valor).trim().toUpperCase();
+      }
+
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    async function compartilharFormulaTurma(matIdx) {
+      const mat = notasMaterias[matIdx];
+      if (!mat || !cursoAtual) return;
+      if (!usuarioAtual) {
+        alert('Entre na sua conta para compartilhar a fórmula com a turma.');
+        return;
+      }
+
+      const somaPesos = mat.avaliacoes.reduce((acc, a) => acc + Number(a.peso || 0), 0);
+      if (Math.abs(somaPesos - 1.0) > 0.02) {
+        alert(`⚠️ A soma dos pesos precisa fechar 100% (ou 1.00) antes de compartilhar. Soma atual: ${Math.round(somaPesos * 100)}%.`);
+        return;
+      }
+
+      const estruturaLimpa = mat.avaliacoes.map(a => ({
+        nome: String(a.nome || 'Avaliação').trim(),
+        peso: Number(a.peso || 0)
+      }));
+
+      const turmaSalvar = mat.turma || 'GERAL';
+      const semRef = semestreReferenciaTurmas || '2027.1';
+
+      const { error } = await supabaseClient.from('formulas_turmas').upsert({
+        universidade: cursoAtual.universidade,
+        campus: cursoAtual.campus,
+        semestre_referencia: semRef,
+        disciplina_codigo: mat.codigo,
+        turma: turmaSalvar,
+        avaliacoes: estruturaLimpa,
+        criado_por: usuarioAtual.id,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'universidade,campus,semestre_referencia,disciplina_codigo,turma' });
+
+      if (error) {
+        alert('Erro ao compartilhar fórmula: ' + error.message);
+        return;
+      }
+
+      await carregarFormulasTurmasDoSemestre();
+      renderizarCalculadoraNotas();
+      alert(`✅ Fórmula compartilhada para ${mat.codigo} (${turmaSalvar === 'GERAL' ? 'todas as turmas' : 'Turma ' + turmaSalvar})!`);
+    }
+
+    function aplicarFormulaCompartilhada(matIdx, chaveCache) {
+      const mat = notasMaterias[matIdx];
+      const modelo = formulasTurmasCache[chaveCache];
+      if (!mat || !modelo || !Array.isArray(modelo.avaliacoes)) return;
+
+      mat.avaliacoes = modelo.avaliacoes.map(a => ({
+        nome: a.nome,
+        peso: Number(a.peso || 0),
+        nota: ''
+      }));
+
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function acionarLeitorPlanoEnsino(matIdx) {
+      materiaAlvoPdfPlano = matIdx;
+      const inp = document.getElementById('inputPlanoEnsinoPdf');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    async function processarPlanoEnsinoPdf(event) {
+      const file = event.target.files?.[0];
+      if (!file || materiaAlvoPdfPlano === null) return;
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let texto = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          texto += content.items.map(it => it.str).join(' ') + '\n';
+        }
+
+        // Busca padrões comuns de avaliação em planos de ensino (ex: P1 (30%), Prova 1: 0,35, Trabalho 20%)
+        const regexPadrao = /\b(P[1-4]|Prova\s*[1-4]|Trabalho(?:\s*[1-3])?|Listas?|Semin[áa]rio|Projeto|Relat[óo]rio|M[ée]dia\s*Pr[áa]tica)\b[^%\d]{0,18}(\d{1,2}(?:[.,]\d+)?)\s*%/gi;
+        const encontradas = [];
+        const vistos = new Set();
+        let m;
+
+        while ((m = regexPadrao.exec(texto)) !== null) {
+          const nome = m[1].trim();
+          const pct = parseFloat(m[2].replace(',', '.'));
+          if (pct > 0 && pct <= 100 && !vistos.has(nome.toUpperCase())) {
+            vistos.add(nome.toUpperCase());
+            encontradas.push({ nome, peso: Number((pct / 100).toFixed(4)), nota: '' });
+          }
+        }
+
+        if (encontradas.length === 0) {
+          alert('Não encontramos porcentagens explícitas (ex: "P1 30%") neste PDF. Preencha os campos manualmente e clique em "Compartilhar com a turma" para ajudar seus colegas!');
+          return;
+        }
+
+        notasMaterias[materiaAlvoPdfPlano].avaliacoes = encontradas;
+        await salvarNotasAluno();
+        renderizarCalculadoraNotas();
+        alert(`✅ Extraímos ${encontradas.length} avaliação(ões) do Plano de Ensino! Confira se a soma fecha 100% e ajuste se necessário.`);
+      } catch (err) {
+        console.error(err);
+        alert('Não foi possível ler este PDF do Plano de Ensino.');
+      }
+    }
+
+    function calcularResumoNotasMateria(mat, mediaAlvo) {
+      let somaPesosTotal = 0;
+      let pontosGarantidos = 0;
+      let pesoConcluido = 0;
+      let pesoRestante = 0;
+      const avaliacoesEmAberto = [];
+
+      mat.avaliacoes.forEach(a => {
+        const peso = Number(a.peso || 0);
+        somaPesosTotal += peso;
+        if (a.nota !== '' && a.nota !== null && !isNaN(Number(a.nota))) {
+          pontosGarantidos += Number(a.nota) * peso;
+          pesoConcluido += peso;
+        } else {
+          pesoRestante += peso;
+          avaliacoesEmAberto.push(a.nome || 'Avaliação');
+        }
+      });
+
+      const pontosFaltantes = Math.max(0, mediaAlvo - pontosGarantidos);
+      const notaNecessaria = pesoRestante > 0 ? (pontosFaltantes / pesoRestante) : null;
+
+      return {
+        somaPesosTotal,
+        pontosGarantidos,
+        pesoConcluido,
+        pesoRestante,
+        avaliacoesEmAberto,
+        pontosFaltantes,
+        notaNecessaria
+      };
+    }
+
+    function renderizarCalculadoraNotas() {
+      const container = document.getElementById('conteudoCalculadoraNotas');
+      if (!container) return;
+
+      const mediaAlvo = parseFloat(document.getElementById('inputMediaAlvoNotas')?.value || '5.75') || 5.75;
+
+      if (notasMaterias.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+            <p class="text-base font-extrabold text-slate-800">Nenhuma disciplina na calculadora ainda</p>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">
+              Selecione uma disciplina no menu acima ou clique em <strong>"🔄 Puxar do Próximo Semestre"</strong> para importar automaticamente as matérias que você montou no Planejador.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = notasMaterias.map((mat, matIdx) => {
+        const resumo = calcularResumoNotasMateria(mat, mediaAlvo);
+        const pctPesos = Math.round(resumo.somaPesosTotal * 100);
+        const pesosValidos = Math.abs(resumo.somaPesosTotal - 1.0) <= 0.02;
+
+        // Verifica se existe fórmula compartilhada para esta disciplina/turma
+        const chaveTurma = mat.turma ? `${mat.codigo}_${mat.turma}` : '';
+        const chaveGeral = `${mat.codigo}_GERAL`;
+        const chaveDisponivel = (chaveTurma && formulasTurmasCache[chaveTurma]) ? chaveTurma : (formulasTurmasCache[chaveGeral] ? chaveGeral : '');
+
+        const bannerFormulaTurma = chaveDisponivel ? `
+          <div class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>💡 Fórmula compartilhada encontrada para <strong>${escaparHtml(mat.codigo)}</strong> (${formulasTurmasCache[chaveDisponivel].avaliacoes.map(a => `${a.nome} ${Math.round(a.peso * 100)}%`).join(' + ')}).</span>
+            <button type="button" onclick="aplicarFormulaCompartilhada(${matIdx}, '${escaparHtml(chaveDisponivel)}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-[11px] transition">
+              Usar modelo da turma
+            </button>
+          </div>
+        ` : '';
+
+        let statusHtml = '';
+        if (!pesosValidos) {
+          statusHtml = `<div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ A soma dos pesos está em <strong>${pctPesos}%</strong>. Ajuste para fechar <strong>100%</strong>.</div>`;
+        } else if (resumo.pesoRestante <= 0.001) {
+          const passou = resumo.pontosGarantidos >= mediaAlvo - 0.001;
+          statusHtml = passou
+            ? `<div class="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">🎉 Média final: <span class="text-base">${resumo.pontosGarantidos.toFixed(2)}</span> — Aprovado direto (alvo: ${mediaAlvo.toFixed(2)})!</div>`
+            : `<div class="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold">📉 Média final: <span class="text-base">${resumo.pontosGarantidos.toFixed(2)}</span> — Faltaram ${(mediaAlvo - resumo.pontosGarantidos).toFixed(2)} pontos para ${mediaAlvo.toFixed(2)}.</div>`;
+        } else if (resumo.pontosGarantidos >= mediaAlvo) {
+          statusHtml = `<div class="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">🎉 Você já garantiu <strong>${resumo.pontosGarantidos.toFixed(2)} pontos</strong> e já atingiu a média ${mediaAlvo.toFixed(2)}!</div>`;
+        } else {
+          const nec = resumo.notaNecessaria;
+          const impossivel = nec > 10;
+          statusHtml = impossivel
+            ? `<div class="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold">⚠️ Pontos garantidos: <strong>${resumo.pontosGarantidos.toFixed(2)}</strong>. Seria necessário tirar <strong>${nec.toFixed(2)}</strong> em ${escaparHtml(resumo.avaliacoesEmAberto.join(' / '))} para fechar ${mediaAlvo.toFixed(2)}.</div>`
+            : `<div class="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs font-semibold">🎯 Pontos garantidos: <strong>${resumo.pontosGarantidos.toFixed(2)}</strong> · Precisa tirar <span class="text-sm font-extrabold text-indigo-700">${nec.toFixed(2)}</span> de média em <strong>${escaparHtml(resumo.avaliacoesEmAberto.join(' / '))}</strong> para passar com ${mediaAlvo.toFixed(2)}.</div>`;
+        }
+
+        const linhasAvaliacoes = mat.avaliacoes.map((av, avIdx) => {
+          const pesoPct = Math.round(Number(av.peso || 0) * 100);
+          return `
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <input type="text" value="${escaparHtml(av.nome)}" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'nome', this.value)" placeholder="Ex: P1" class="col-span-5 sm:col-span-6 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium" />
+              <div class="col-span-3 sm:col-span-2 relative">
+                <input type="number" step="1" min="0" max="100" value="${pesoPct}" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'peso', this.value)" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg pl-2 pr-5 py-1.5 text-slate-800 text-right font-semibold" />
+                <span class="absolute right-2 top-1.5 text-[11px] text-slate-400">%</span>
+              </div>
+              <div class="col-span-3">
+                <input type="number" step="0.1" min="0" max="10" value="${av.nota !== '' && av.nota !== null ? av.nota : ''}" placeholder="Nota" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'nota', this.value)" class="w-full text-xs bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-slate-900 text-right font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="col-span-1 text-right">
+                <button type="button" onclick="removerAvaliacaoMateria(${matIdx}, ${avIdx})" title="Remover avaliação" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-indigo-700">${escaparHtml(mat.codigo)}</span>
+                  <input type="text" value="${escaparHtml(mat.turma || '')}" placeholder="Turma (ex: 05602)" onchange="atualizarCampoAvaliacao(${matIdx}, 0, 'turma', this.value)" class="text-[11px] uppercase bg-slate-50 border border-slate-300 rounded px-2 py-0.5 w-28 text-slate-700 font-semibold" />
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-slate-900 truncate mt-0.5">${escaparHtml(mat.nome)}</h4>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="acionarLeitorPlanoEnsino(${matIdx})" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">
+                  📄 Ler Plano de Ensino (PDF)
+                </button>
+                <button type="button" onclick="compartilharFormulaTurma(${matIdx})" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition">
+                  🤝 Compartilhar com a turma
+                </button>
+                <button type="button" onclick="removerMateriaCalculadora(${matIdx})" title="Remover disciplina" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs font-bold">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            ${bannerFormulaTurma}
+
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                <span class="col-span-5 sm:col-span-6">Avaliação</span>
+                <span class="col-span-3 sm:col-span-2 text-right">Peso (%)</span>
+                <span class="col-span-3 text-right">Nota (0–10)</span>
+                <span class="col-span-1"></span>
+              </div>
+              ${linhasAvaliacoes}
+            </div>
+
+            <div class="flex items-center justify-between pt-1">
+              <button type="button" onclick="adicionarAvaliacaoMateria(${matIdx})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                + Adicionar avaliação
+              </button>
+              <span class="text-[11px] font-semibold ${pesosValidos ? 'text-slate-500' : 'text-amber-600'}">Soma dos pesos: ${pctPesos}%</span>
+            </div>
+
+            ${statusHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
     // CÁLCULO DE ORDEM DE PRIORIDADE NA MATRÍCULA (ART. 42 · RES. 17/CUn/97)
     // =========================================================================
     function atualizarFaseRegularAluno(valor) {
@@ -1411,7 +1956,6 @@
       const discOpt = optativasCurso.find(o => o.codigo === codDisc);
       const pertenceAoCurriculo = Boolean(discObr || discOpt);
 
-      // Verifica se a turma está alocada para o curso do aluno (via curso_reserva ou sufixo do código da turma, ex: 04602 -> 602)
       const turmaDoCurso = (turmaObj.curso_reserva && turmaObj.curso_reserva === codCursoAluno) ||
         (codCursoAluno && turmaObj.turma.includes(codCursoAluno));
 
@@ -1419,7 +1963,6 @@
       const teveFS = reprovadasFS.has(codDisc);
       const semReprovacao = !teveFI && !teveFS;
 
-      // Caso 1: Turma alocada para o curso do aluno (Incisos I a V)
       if (turmaDoCurso) {
         if (semReprovacao) {
           const faseEsperadaNesteSemestre = faseRegularAluno ? (Number(faseRegularAluno) + Number(semIdx)) : null;
@@ -1458,7 +2001,6 @@
         };
       }
 
-      // Caso 2: Turma alocada para outro curso, mas a disciplina consta no currículo do aluno (Incisos VI a VIII)
       if (pertenceAoCurriculo) {
         if (semReprovacao) {
           return {
@@ -1487,7 +2029,6 @@
         };
       }
 
-      // Caso 3: Outros interessados / Optativa livre fora do currículo (Inciso IX)
       return {
         romano: 'IX',
         nivel: 9,
@@ -1630,7 +2171,6 @@
         .join(' · ');
     }
 
-    // Busca TODAS as turmas com o mesmo código de disciplina (ordenadas pela prioridade do aluno)
     function buscarTurmasDaDisciplina(codigoDisciplina, semIdx = 0) {
       const cod = String(codigoDisciplina || '').trim().toUpperCase();
       const todas = ofertasTurmasCache.filter(t => t.disciplina_codigo === cod);
@@ -1807,7 +2347,6 @@
         });
       });
 
-      // Ordena pela Ordem de Prioridade (Art. 42) e depois pelo código da disciplina
       resultados.sort((a, b) => {
         if (a.prioridade.nivel !== b.prioridade.nivel) return a.prioridade.nivel - b.prioridade.nivel;
         return a.turmaObj.disciplina_codigo.localeCompare(b.turmaObj.disciplina_codigo);
@@ -1878,6 +2417,7 @@
       if (!sem) return;
       if (!sem.turmas) sem.turmas = {};
 
+      const horasPorCred = obterHorasPorCredito();
       const disciplinas = cursoAtual?.disciplinas || [];
       const ehObrigatoria = disciplinas.some(d => d.codigo === codigoDisciplina);
 
@@ -1889,7 +2429,7 @@
       } else {
         const turmaObj = buscarTurmasDaDisciplina(codigoDisciplina, semIdx).find(t => t.turma === codigoTurma);
         const aulasTurma = turmaObj ? turmaObj.blocos.reduce((acc, b) => acc + (b.aulas || 0), 0) : 4;
-        const haAdicionar = (aulasTurma || 4) * 18;
+        const haAdicionar = (aulasTurma || 4) * horasPorCred;
         sem.optativas_ha = Number(sem.optativas_ha || 0) + haAdicionar;
         if (!sem.materias.includes(codigoDisciplina)) {
           sem.materias.push(codigoDisciplina);
@@ -2114,6 +2654,7 @@
       const textoRef = document.getElementById('textoReferenciaHorarios');
       const btnBuscadorHeader = document.getElementById('btnAbrirBuscadorHorario');
       const selFaseReg = document.getElementById('selectFaseRegularAluno');
+      const horasPorCred = obterHorasPorCredito();
 
       if (selFaseReg) {
         selFaseReg.value = faseRegularAluno ? String(faseRegularAluno) : '';
@@ -2144,7 +2685,7 @@
         const chAcum = disciplinas.filter(d => acumulado.has(d.codigo)).reduce((a, b) => a + b.ha, 0);
         const optHaSem = Number(sem.optativas_ha || 0);
         const aulasObr = disciplinas.filter(d => sem.materias.includes(d.codigo)).reduce((a, b) => a + b.aulas, 0);
-        const aulasTotais = aulasObr + Math.round(optHaSem / 18);
+        const aulasTotais = aulasObr + Math.round(optHaSem / horasPorCred);
 
         const choquesMap = detectarChoquesNoSemestre(sem, idx);
         const totalChoques = Object.keys(choquesMap).length;
@@ -2241,7 +2782,6 @@
           `;
         }).join('');
 
-        // Exibe optativas/livres já encaixadas via buscador de horário neste semestre
         const optativasEncaixadasNoSemestre = sem.materias.filter(cod => !disciplinas.some(d => d.codigo === cod));
         const optativasEncaixadasHtml = optativasEncaixadasNoSemestre.map(cod => {
           const turmaSelecionadaCod = sem.turmas[cod] || '';
@@ -2265,12 +2805,12 @@
           <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
             <div>
               <span class="font-bold text-slate-700 block">Optativas no semestre</span>
-              <span class="text-[11px] text-slate-500">${Math.round(optHaSem / 18)} créd. (${optHaSem} H/A)</span>
+              <span class="text-[11px] text-slate-500">${Math.round(optHaSem / horasPorCred)} créd. (${optHaSem} H/A)</span>
             </div>
             <div class="flex items-center gap-1">
-              <button type="button" onclick="ajustarOptativaSemestre(${idx}, -18)" class="w-6 h-6 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-700">-</button>
-              <button type="button" onclick="ajustarOptativaSemestre(${idx}, 36)" class="px-2 h-6 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold text-indigo-700 text-[11px]">+2c</button>
-              <button type="button" onclick="ajustarOptativaSemestre(${idx}, 72)" class="px-2 h-6 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold text-indigo-700 text-[11px]">+4c</button>
+              <button type="button" onclick="ajustarOptativaSemestre(${idx}, -${horasPorCred})" class="w-6 h-6 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-700">-</button>
+              <button type="button" onclick="ajustarOptativaSemestre(${idx}, ${2 * horasPorCred})" class="px-2 h-6 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold text-indigo-700 text-[11px]">+2c</button>
+              <button type="button" onclick="ajustarOptativaSemestre(${idx}, ${4 * horasPorCred})" class="px-2 h-6 rounded border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-semibold text-indigo-700 text-[11px]">+4c</button>
             </div>
           </div>
         ` : '';
@@ -2315,7 +2855,7 @@
       }).join('');
 
       const faltamObr = Math.max(0, disciplinas.length - acumulado.size);
-      const faltamOptCred = Math.max(0, Math.round((metaOptHa - optHaAcumulada) / 18));
+      const faltamOptCred = Math.max(0, Math.round((metaOptHa - optHaAcumulada) / horasPorCred));
 
       if (semestreConclusao) {
         document.getElementById('previsaoFormatura').textContent = `🎓 Formatura em: ${semestreConclusao}`;
@@ -2560,6 +3100,7 @@
           await new Promise(r => setTimeout(r, 150));
         }
         await salvarProgresso();
+        await salvarNotasAluno();
       }
 
       fecharModal('modalAuth');
@@ -2585,6 +3126,7 @@
       faseRegularAluno = null;
       optativasConcluidas = [];
       semestresPlanejados = [];
+      notasMaterias = [];
       ofertasTurmasCache = [];
       Object.keys(localStorage)
         .filter(k => k.startsWith('fx_'))
@@ -2634,10 +3176,16 @@
         .select('*')
         .eq('user_id', usuarioAtual.id);
 
+      const { data: notas } = await supabaseClient
+        .from('notas_alunos')
+        .select('*')
+        .eq('user_id', usuarioAtual.id);
+
       const pacote = {
         exportado_em: new Date().toISOString(),
         usuario: { id: usuarioAtual.id, email: usuarioAtual.email, plano: planoUsuario },
-        historico_salvo: progresso || []
+        historico_salvo: progresso || [],
+        notas_salvas: notas || []
       };
 
       const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: 'application/json' });
@@ -2670,6 +3218,7 @@
 
       const { error } = await supabaseClient.rpc('excluir_propria_conta');
       if (error) {
+        await supabaseClient.from('notas_alunos').delete().eq('user_id', usuarioAtual.id);
         await supabaseClient.from('progresso_alunos').delete().eq('user_id', usuarioAtual.id);
         await supabaseClient.from('perfis').delete().eq('id', usuarioAtual.id);
       }
@@ -2978,7 +3527,6 @@
           }
         }
 
-        // Identifica semestre de ingresso e total de semestres cursados para estimar a fase regular
         const semestresPdf = [...new Set((textoCompleto.match(/Semestre\s+(20\d{2}\/[12])/gi) || []).map(s => s.replace(/Semestre\s+/i, '')))].sort();
         if (semestresPdf.length > 0) {
           const maxFasesCurso = Math.max(10, ...((cursoAtual?.disciplinas || []).map(d => Number(d.fase || 0))));
@@ -3036,7 +3584,6 @@
           return;
         }
 
-        // Atualiza listas locais de reprovações (removendo matérias em que o aluno já foi aprovado depois)
         reprovadasFS = new Set([...codigosReprovadosFSPdf].filter(c => !codigosAprovadosPdf.has(c) && !aprovadas.has(c)));
         reprovadasFI = new Set([...codigosReprovadosFIPdf].filter(c => !codigosAprovadosPdf.has(c) && !aprovadas.has(c)));
 
@@ -3050,7 +3597,6 @@
           }
         });
 
-        // Caso especial do Estágio Obrigatório na UFSC (EMB5046 equivale a EMB5443 + EMB5444)
         if (codigosAprovadosPdf.has('EMB5443') && codigosAprovadosPdf.has('EMB5444') && obrigatoriasCurso.has('EMB5046')) {
           if (!aprovadas.has('EMB5046')) {
             aprovadas.add('EMB5046');
@@ -3058,6 +3604,7 @@
           }
         }
 
+        const horasPorCred = obterHorasPorCredito();
         const mapaOptativasConhecidas = new Map();
         catalogoCurriculos.forEach(c => {
           (c.optativas || []).forEach(o => {
@@ -3076,7 +3623,7 @@
           if (optativasConcluidas.some(o => o.codigo === cod)) return;
           const infoOpt = mapaOptativasConhecidas.get(cod);
           if (infoOpt) {
-            const aulas = infoOpt.aulas || Math.round((infoOpt.ha || 0) / 18);
+            const aulas = infoOpt.aulas || Math.round((infoOpt.ha || 0) / horasPorCred);
             optativasConcluidas.push({
               codigo: infoOpt.codigo,
               nome: infoOpt.nome,
