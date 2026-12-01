@@ -140,6 +140,7 @@
         </div>
       </summary>
 
+      <!-- Conteúdo dinâmico: cadeado para Grátis ou seletor + lista para PRO -->
       <div id="conteudoOptativas" class="px-5 pb-5 sm:px-6 sm:pb-6 pt-4 border-t border-slate-100 space-y-4"></div>
     </details>
 
@@ -189,6 +190,7 @@
         </div>
       </div>
 
+      <!-- Barra de Adição Rápida de Disciplina na Calculadora -->
       <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
         <select id="selectAdicionarMateriaNota" class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800">
           <option value="">+ Adicionar disciplina manualmente na calculadora...</option>
@@ -198,7 +200,10 @@
         </button>
       </div>
 
-      <div id="conteudoCalculadoraNotas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll"></div>
+      <!-- Cards das Disciplinas -->
+      <div id="conteudoCalculadoraNotas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll">
+        <!-- Renderizado via JS -->
+      </div>
     </div>
   </div>
 
@@ -226,8 +231,9 @@
         </div>
       </div>
 
+      <!-- Barra de Contexto de Prioridade de Matrícula (Fase Regular / Ingresso) + Referência de Horários -->
       <div id="bannerReferenciaHorarios" class="hidden px-6 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-3">
-        <span id="textoReferenciaHorarios">📅 Usando os horários e professores de <strong>2026.2</strong> como base. Para semestres futuros, as ofertas podem sofrer alterações antes da matrícula.</span>
+        <span id="textoReferenciaHorarios">📅 Usando os horários e professores de <strong>2027.1</strong> como base. Para semestres futuros, as ofertas podem sofrer alterações antes da matrícula.</span>
         <div class="flex items-center gap-2 shrink-0">
           <label for="selectFaseRegularAluno" class="font-semibold text-[11px]">Sua fase regular no próximo semestre:</label>
           <select id="selectFaseRegularAluno" onchange="atualizarFaseRegularAluno(this.value)" class="text-[11px] bg-white border border-amber-300 rounded px-2 py-1 text-slate-800 font-semibold">
@@ -247,7 +253,9 @@
         </div>
       </div>
 
-      <div id="conteudoPlanejador" class="p-6 overflow-x-auto flex-1 flex gap-4 custom-scroll bg-slate-100/70"></div>
+      <div id="conteudoPlanejador" class="p-6 overflow-x-auto flex-1 flex gap-4 custom-scroll bg-slate-100/70">
+        <!-- Colunas de semestres geradas via JS -->
+      </div>
     </div>
   </div>
 
@@ -266,7 +274,9 @@
           <button onclick="fecharModal('modalGradeHoraria')" class="p-2 text-slate-400 hover:text-slate-700 text-lg font-bold" aria-label="Fechar">✕</button>
         </div>
       </div>
-      <div id="corpoGradeHoraria" class="p-5 overflow-auto flex-1 custom-scroll"></div>
+      <div id="corpoGradeHoraria" class="p-5 overflow-auto flex-1 custom-scroll">
+        <!-- Tabela semanal renderizada via JS -->
+      </div>
     </div>
   </div>
 
@@ -281,6 +291,7 @@
         <button onclick="fecharModal('modalBuscadorHorario')" class="p-2 text-slate-400 hover:text-slate-700 text-lg font-bold" aria-label="Fechar">✕</button>
       </div>
 
+      <!-- Barra de Filtros -->
       <div class="px-6 py-4 bg-white border-b border-slate-200 space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
           <div class="sm:col-span-3">
@@ -337,6 +348,7 @@
         </div>
       </div>
 
+      <!-- Lista de Resultados -->
       <div id="listaResultadosHorario" class="p-6 overflow-y-auto flex-1 space-y-2.5 bg-slate-100/70 custom-scroll"></div>
     </div>
   </div>
@@ -351,17 +363,20 @@
         <p class="text-sm text-slate-500 mt-1">Pagamento único via Pix · Sem renovação automática escondida.</p>
       </div>
 
+      <!-- Banner de Status do Plano Atual (se já for Pro) -->
       <div id="bannerPlanoAtual" class="hidden mb-4 px-4 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs flex flex-wrap items-center justify-between gap-2">
         <span id="textoPlanoAtual" class="font-semibold">⭐ Você já possui o Fluxograma Pro ativo.</span>
         <span id="validadePlanoAtual" class="text-[11px] text-indigo-700"></span>
       </div>
 
+      <!-- Banner de Desconto Ativo na Conta (Pioneiro 40% ou Cupom aplicado) -->
       <div id="bannerDescontoAtivo" class="hidden mb-5 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
         <span id="textoDescontoAtivo">🎉 Desconto exclusivo de 40% OFF aplicado à sua conta!</span>
         <span class="uppercase tracking-wider text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded">Uso único</span>
       </div>
 
       <div class="grid md:grid-cols-3 gap-4">
+        <!-- Semestral -->
         <div class="border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
           <div>
             <h4 class="font-bold text-slate-900">Passe Semestral</h4>
@@ -382,6 +397,7 @@
           </button>
         </div>
 
+        <!-- Anual -->
         <div class="border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
           <div>
             <h4 class="font-bold text-slate-900">Passe Anual</h4>
@@ -401,6 +417,7 @@
           </button>
         </div>
 
+        <!-- Até a Formatura -->
         <div class="border-2 border-indigo-600 rounded-xl p-5 flex flex-col justify-between relative bg-indigo-50/25 shadow-sm">
           <span class="absolute -top-3 right-4 bg-indigo-600 text-white text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full">Melhor custo-benefício</span>
           <div>
@@ -422,6 +439,7 @@
         </div>
       </div>
 
+      <!-- Campo de Cupom Promocional (ex: BETA100) -->
       <div class="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <p class="text-xs text-slate-500">Tem um cupom de convidado ou quer ganhar 40% OFF? <button type="button" onclick="fecharModal('modalPlanos'); abrirModalUpload();" class="text-indigo-600 underline font-medium">Envie um PDF inédito</button>.</p>
         <div class="flex items-center gap-2">
@@ -463,7 +481,7 @@
     </div>
   </div>
 
-  <!-- Modal: Envio de Currículo ou Modelo de Histórico -->
+  <!-- Modal: Envio de Currículo ou Modelo de Histórico (Upload Direto PDF -> Supabase Storage) -->
   <div id="modalUpload" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative">
       <button onclick="fecharModal('modalUpload')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 font-bold" aria-label="Fechar">✕</button>
@@ -503,6 +521,7 @@
       <h3 class="text-lg font-bold text-slate-900">Sua Conta no Fluxograma</h3>
       <p class="text-xs text-slate-500 mt-1">Salve seu progresso na nuvem para acessar do celular ou computador.</p>
 
+      <!-- Abas Entrar vs Criar Conta -->
       <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg mt-4 text-xs font-semibold">
         <button type="button" id="tabLogin" onclick="alternarAbaAuth('login')" class="py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">Já tenho conta</button>
         <button type="button" id="tabSignup" onclick="alternarAbaAuth('signup')" class="py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">Criar conta</button>
@@ -517,6 +536,7 @@
           </div>
         </div>
 
+        <!-- Escolha inicial de Faculdade, Curso e Currículo (visível apenas ao Criar Conta) -->
         <div id="boxCursoCadastro" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
           <p class="text-[11px] font-bold text-slate-700">🎓 Confirme seu curso e currículo inicial:</p>
           <select id="cadFaculdade" aria-label="Faculdade no cadastro" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800"></select>
@@ -527,6 +547,7 @@
           </p>
         </div>
 
+        <!-- Consentimento LGPD (visível apenas ao Criar Conta) -->
         <label id="boxLgpd" class="hidden flex items-start gap-2 text-[11px] text-slate-600 pt-1 cursor-pointer select-none">
           <input id="aceiteLgpd" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
           <span>
@@ -539,6 +560,7 @@
         </button>
       </form>
 
+      <!-- Área da Conta Logada + Direitos LGPD (Exportar / Zona de Perigo) -->
       <div id="authUserBox" class="hidden mt-4 pt-4 border-t border-slate-200 space-y-3 text-xs">
         <div class="flex items-center justify-between gap-2">
           <span id="authUserEmail" class="font-semibold text-slate-700 truncate max-w-[210px]"></span>
@@ -553,6 +575,7 @@
           </button>
         </div>
 
+        <!-- Zona de perigo isolada e recolhida para evitar cliques acidentais -->
         <details class="pt-2 border-t border-slate-100 group">
           <summary class="text-[11px] text-slate-400 hover:text-rose-600 cursor-pointer select-none list-none flex items-center justify-between">
             <span>Opções avançadas de privacidade (LGPD)</span>
@@ -574,7 +597,7 @@
     </div>
   </div>
 
-  <!-- Modal: Redefinir Nova Senha -->
+  <!-- Modal: Redefinir Nova Senha (após clicar no link do e-mail) -->
   <div id="modalNovaSenha" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 relative">
       <button onclick="fecharModal('modalNovaSenha')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 font-bold" aria-label="Fechar">✕</button>
@@ -655,10 +678,12 @@
     let semestresPlanejados = [];
     let notasMaterias = [];
     let formulasTurmasCache = {};
+    let materiaAlvoPdfPlano = null;
     let ofertasTurmasCache = [];
+    let ofertasPorSemestreCache = {};
+    let semestresDisponiveisBase = [];
     let semestreReferenciaTurmas = '';
-
-    // Semestre vigente da grade ativa (padrão 2026.2; alterável via ?sem=... ou tabela configuracoes_sistema)
+    // Semestre vigente da grade ativa (semestres anteriores ficam apenas como histórico no banco)
     let semestreVigenteAtual = '2026.2';
 
     function normalizarCodigoSemestre(raw) {
@@ -671,6 +696,7 @@
     }
 
     async function resolverSemestreVigente() {
+      // 1) Permite sobrescrever rapidamente pela URL (ex: ?sem=2027.1 ou #sem=2027.1) sem editar o código
       try {
         const params = new URLSearchParams(window.location.search);
         const qSem = normalizarCodigoSemestre(params.get('sem') || params.get('semestre'));
@@ -686,6 +712,7 @@
         }
       } catch (_) {}
 
+      // 2) Tenta buscar da tabela `configuracoes_sistema` no Supabase (chave: 'semestre_vigente')
       try {
         const { data, error } = await supabaseClient
           .from('configuracoes_sistema')
@@ -715,8 +742,8 @@
     }
 
     function obterSemestreAlvoDaColuna(semIdx) {
-      // Coluna 0 sempre inicia no semestre vigente (ex: 2026.2) e avança 2027.1, 2027.2...
-      let atual = semestreVigenteAtual;
+      const base = semestreReferenciaTurmas || semestreVigenteAtual;
+      let atual = base;
       for (let i = 0; i < Number(semIdx || 0); i++) {
         atual = proximoCodigoSemestre(atual);
       }
@@ -796,7 +823,6 @@
 
       semestresPlanejados = novos;
     }
-
     let usuarioAtual = null;
     let planoUsuario = 'gratis';
     let planoExpiraEm = null;
@@ -804,6 +830,7 @@
     let descontoCupomPct = 0;
     let modoAuth = 'login';
 
+    // Lista centralizada das instituições cujo PDF de Histórico Escolar já tem leitor integrado
     const UNIVERSIDADES_HISTORICO_SUPORTADAS = ['UFSC'];
 
     const DIAS_SEMANA_UFSC = {
@@ -872,6 +899,9 @@
       popularFaculdades(ultimoId);
     }
 
+    // =========================================================================
+    // SELETORES EM CASCATA: FACULDADE -> CURSO -> CURRÍCULO (COM AUTO-RESTAURAÇÃO)
+    // =========================================================================
     async function buscarUltimoCurriculoUsuario() {
       if (usuarioAtual) {
         const { data } = await supabaseClient
@@ -936,6 +966,7 @@
               </p>
             ` : ''}
 
+            <!-- Card de Divulgação para Novos Cursos (-40% OFF) -->
             <div class="mt-6 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-5 text-left flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div class="space-y-1">
                 <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500 text-white">Expansão do Catálogo · 40% OFF</span>
@@ -1327,6 +1358,9 @@
       }).join('');
     }
 
+    // =========================================================================
+    // SEÇÃO DE DISCIPLINAS OPTATIVAS (PRO)
+    // =========================================================================
     function renderizarOptativas() {
       const secao = document.getElementById('secaoOptativas');
       const conteudo = document.getElementById('conteudoOptativas');
@@ -1582,10 +1616,11 @@
     }
 
     // =========================================================================
-    // CALCULADORA DE NOTAS COLABORATIVA (GRUPOS + SUB-ITENS)
+    // CALCULADORA DE NOTAS COLABORATIVA (GRUPOS + SUB-ITENS) & PLANO DE ENSINO
     // =========================================================================
     function normalizarEstruturaMateriaNotas(mat) {
       if (!mat) return mat;
+      // Converte formato antigo (avaliacoes planas) para formato de grupos automaticamente
       if (!Array.isArray(mat.grupos)) {
         const antigas = Array.isArray(mat.avaliacoes) && mat.avaliacoes.length > 0
           ? mat.avaliacoes
@@ -1651,7 +1686,7 @@
     function importarMateriasDoPrimeiroSemestre(notificar = true) {
       const sem0 = semestresPlanejados[0];
       if (!sem0 || !sem0.materias || sem0.materias.length === 0) {
-        if (notificar) alert('Adicione disciplinas no primeiro semestre do Planejador antes de sincronizar.');
+        if (notificar) alert('Adicione disciplinas no "Próximo Semestre (1)" dentro de Planejar até a Formatura primeiro.');
         return;
       }
 
@@ -1700,8 +1735,8 @@
         popularSelectMateriasCalculadora();
         carregarFormulasTurmasDoSemestre().then(() => renderizarCalculadoraNotas());
         alert(adicionadas > 0
-          ? `✅ ${adicionadas} disciplina(s) sincronizada(s)!`
-          : 'Todas as disciplinas do semestre já estão na calculadora.');
+          ? `✅ ${adicionadas} disciplina(s) sincronizada(s) do Próximo Semestre!`
+          : 'Todas as disciplinas do Próximo Semestre já estão na calculadora.');
       }
     }
 
@@ -1802,6 +1837,7 @@
         formulasTurmasCache[chaveExata] = row;
         if (!formulasTurmasCache[chaveGeral]) formulasTurmasCache[chaveGeral] = row;
 
+        // Propaga automaticamente para turmas conjuntas (mesmo horário e professor)
         const conjuntas = obterTurmasConjuntas(row.disciplina_codigo, row.turma);
         conjuntas.forEach(tIrma => {
           const chaveIrma = `${row.disciplina_codigo}_${tIrma}`;
@@ -1951,7 +1987,7 @@
         }))
       }));
 
-      const semRef = semestreReferenciaTurmas || semestreVigenteAtual;
+      const semRef = semestreReferenciaTurmas || '2027.1';
       const turmasAlvo = mat.turma ? obterTurmasConjuntas(mat.codigo, mat.turma) : ['GERAL'];
 
       const registrosUpsert = turmasAlvo.map(tCod => ({
@@ -2166,6 +2202,7 @@
 
           return `
             <div class="rounded-xl bg-slate-50/90 border border-slate-200 p-3.5 space-y-2.5">
+              <!-- Cabeçalho do Grupo (ex: Provas 70%, Trabalhos 30%) -->
               <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
                 <div class="flex items-center gap-2 flex-1 min-w-[200px]">
                   <input type="text" value="${escaparHtml(grp.nome)}" onchange="atualizarGrupoNota(${matIdx}, ${grpIdx}, 'nome', this.value)" placeholder="Nome do grupo (ex: Provas)" class="text-xs font-extrabold bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 flex-1 max-w-[210px]" />
@@ -2368,8 +2405,42 @@
     // =========================================================================
     // OFERTAS DE TURMAS, HORÁRIOS, PROFESSORES E DETECÇÃO DE CHOQUES (PRO)
     // =========================================================================
+    function resolverFonteOfertasParaSemestre(semIdx = 0) {
+      const codSemAlvo = obterSemestreAlvoDaColuna(semIdx);
+      const exatasAlvo = ofertasPorSemestreCache[codSemAlvo];
+
+      if (Array.isArray(exatasAlvo) && exatasAlvo.length > 0) {
+        return {
+          turmas: exatasAlvo,
+          semestreOrigem: codSemAlvo,
+          ehExato: true
+        };
+      }
+
+      const anterioresOuIguais = semestresDisponiveisBase
+        .filter(s => s <= codSemAlvo)
+        .sort();
+
+      if (anterioresOuIguais.length > 0) {
+        const maisRecente = anterioresOuIguais[anterioresOuIguais.length - 1];
+        return {
+          turmas: ofertasPorSemestreCache[maisRecente] || [],
+          semestreOrigem: maisRecente,
+          ehExato: maisRecente === codSemAlvo
+        };
+      }
+
+      return {
+        turmas: ofertasTurmasCache,
+        semestreOrigem: semestreReferenciaTurmas || semestreVigenteAtual,
+        ehExato: false
+      };
+    }
+
     async function carregarOfertasTurmas() {
       ofertasTurmasCache = [];
+      ofertasPorSemestreCache = {};
+      semestresDisponiveisBase = [];
       semestreReferenciaTurmas = '';
       if (!cursoAtual) return;
 
@@ -2420,21 +2491,25 @@
         };
       });
 
-      const semestresNormalizados = [...new Set(
-        todasLinhas.map(t => t.semestre_norm).filter(Boolean)
-      )].sort();
+      todasLinhas.forEach(t => {
+        if (!t.semestre_norm) return;
+        if (!ofertasPorSemestreCache[t.semestre_norm]) {
+          ofertasPorSemestreCache[t.semestre_norm] = [];
+        }
+        ofertasPorSemestreCache[t.semestre_norm].push(t);
+      });
 
-      // Prioriza o semestre vigente (ex: 2026.2); se houver cadastro para ele, usa ele como base;
-      // caso contrário, usa o mais recente disponível >= semestreVigenteAtual
-      if (semestresNormalizados.includes(semestreVigenteAtual)) {
+      semestresDisponiveisBase = Object.keys(ofertasPorSemestreCache).sort();
+
+      if (ofertasPorSemestreCache[semestreVigenteAtual]?.length > 0) {
         semestreReferenciaTurmas = semestreVigenteAtual;
-        ofertasTurmasCache = todasLinhas.filter(t => t.semestre_norm === semestreVigenteAtual);
+        ofertasTurmasCache = ofertasPorSemestreCache[semestreVigenteAtual];
       } else {
-        const vigentesOuFuturos = semestresNormalizados.filter(s => s >= semestreVigenteAtual);
-        const semestresAtivos = vigentesOuFuturos.length > 0 ? vigentesOuFuturos : semestresNormalizados;
+        const vigentesOuFuturos = semestresDisponiveisBase.filter(s => s >= semestreVigenteAtual);
+        const semestresAtivos = vigentesOuFuturos.length > 0 ? vigentesOuFuturos : semestresDisponiveisBase;
         if (semestresAtivos.length > 0) {
           semestreReferenciaTurmas = semestresAtivos[semestresAtivos.length - 1];
-          ofertasTurmasCache = todasLinhas.filter(t => !t.semestre_norm || semestresAtivos.includes(t.semestre_norm));
+          ofertasTurmasCache = semestresAtivos.flatMap(s => ofertasPorSemestreCache[s] || []);
         } else {
           semestreReferenciaTurmas = semestreVigenteAtual;
           ofertasTurmasCache = todasLinhas;
@@ -2516,7 +2591,8 @@
 
     function buscarTurmasDaDisciplina(codigoDisciplina, semIdx = 0) {
       const cod = String(codigoDisciplina || '').trim().toUpperCase();
-      const todas = ofertasTurmasCache.filter(t => t.disciplina_codigo === cod);
+      const fonte = resolverFonteOfertasParaSemestre(semIdx);
+      const todas = fonte.turmas.filter(t => t.disciplina_codigo === cod);
       if (todas.length === 0) return [];
 
       const assinaturaHorarioProf = (t) => {
@@ -2538,6 +2614,7 @@
         return a.turma.localeCompare(b.turma);
       });
 
+      // Agrupa turmas que compartilham os mesmos horários e professores
       const gruposPorAssinatura = new Map();
       ordenada.forEach(t => {
         const prio = calcularPrioridadeMatricula(t, semIdx);
@@ -2627,6 +2704,9 @@
       return choquesPorMateria;
     }
 
+    // =========================================================================
+    // BUSCADOR DE AULAS DISPONÍVEIS POR DIA E HORÁRIO LIVRE (PRO)
+    // =========================================================================
     function abrirBuscadorHorarioLivre(semIdx = 0, diaPadrao = '3', horaPadrao = '08:20') {
       if (planoUsuario === 'gratis') {
         abrirModalPlanos();
@@ -2696,7 +2776,8 @@
 
       const resultados = [];
 
-      ofertasTurmasCache.forEach(t => {
+      const fonteBusca = resolverFonteOfertasParaSemestre(semIdx);
+      fonteBusca.turmas.forEach(t => {
         if (!t.blocos || t.blocos.length === 0) return;
 
         const bateHorario = t.blocos.some(b => {
@@ -3081,7 +3162,7 @@
         if (bannerRef && textoRef) {
           bannerRef.classList.remove('hidden');
           const labelSem = semestreReferenciaTurmas || semestreVigenteAtual;
-          textoRef.innerHTML = `📅 Semestre vigente: <strong>${escaparHtml(semestreVigenteAtual)}</strong> · Base de horários: <strong>${escaparHtml(labelSem)}</strong>. Nos semestres seguintes, os horários são uma <strong>previsão baseada no último cadastro e podem mudar</strong> · Prioridade pelo <strong>Art. 42</strong>.`;
+          textoRef.innerHTML = `📅 Base de horários: <strong>${escaparHtml(labelSem)}</strong> (semestres encerrados ficam ocultos da grade ativa). Nos semestres seguintes, os horários são uma <strong>previsão baseada no último cadastro e podem mudar</strong> · Prioridade pelo <strong>Art. 42</strong>.`;
         }
       } else {
         if (btnBuscadorHeader) btnBuscadorHeader.classList.add('hidden');
@@ -3254,11 +3335,15 @@
           </div>
         ` : '';
 
-        const ehSemestreFuturoPrevisao = idx > 0;
+        const fonteColuna = resolverFonteOfertasParaSemestre(idx);
+        const ehPrevisaoOuEstimativa = idx > 0 || !fonteColuna.ehExato;
         const bordaCard = concluiuAqui ? 'border-2 border-emerald-500 ring-2 ring-emerald-100' : 'border border-slate-200';
-        const tagPrevisao = ehSemestreFuturoPrevisao
-          ? `<span class="inline-block mb-1.5 mr-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⏳ Previsão (sujeito a alteração)</span>`
-          : '';
+        const labelPrevisao = !fonteColuna.ehExato && fonteColuna.semestreOrigem !== obterSemestreAlvoDaColuna(idx)
+          ? `⏳ Previsão base ${fonteColuna.semestreOrigem} (sujeito a alteração)`
+          : '⏳ Previsão (sujeito a alteração)';
+        const tagPrevisao = ehPrevisaoOuEstimativa
+          ? `<span class="inline-block mb-1.5 mr-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${escaparHtml(labelPrevisao)}</span>`
+          : `<span class="inline-block mb-1.5 mr-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ Grade ${escaparHtml(fonteColuna.semestreOrigem)}</span>`;
         const tagFormatura = concluiuAqui
           ? `<span class="inline-block mb-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🎓 Semestre de Formatura</span>`
           : '';
@@ -3388,12 +3473,10 @@
       document.getElementById('upAvisarEmail').checked = false;
       document.getElementById('modalUpload').classList.remove('hidden');
     }
-
     function abrirModalAuth() {
       alternarAbaAuth('login');
       document.getElementById('modalAuth').classList.remove('hidden');
     }
-
     function abrirModalPrivacidade() { document.getElementById('modalPrivacidade').classList.remove('hidden'); }
     function fecharModal(id) { document.getElementById(id).classList.add('hidden'); }
 
@@ -3601,6 +3684,7 @@
       alert('✅ Obrigado! Seu reporte foi enviado diretamente para nossa equipe.');
     }
 
+    // Portabilidade de Dados (Art. 18, V da LGPD)
     async function exportarMeusDados() {
       if (!usuarioAtual) return;
       const { data: progresso } = await supabaseClient
@@ -3642,6 +3726,7 @@
       }
     }
 
+    // Eliminação de Dados Pessoais (Art. 18, VI da LGPD)
     async function excluirMinhaConta() {
       if (!usuarioAtual) return;
       const val = (document.getElementById('inputConfirmarExclusao')?.value || '').trim().toUpperCase();
@@ -3863,6 +3948,9 @@
       }, 4000);
     }
 
+    // =========================================================================
+    // IMPORTAÇÃO AUTOMÁTICA DO HISTÓRICO ESCOLAR UFSC/CAGR (PRO · 100% LOCAL)
+    // =========================================================================
     function abrirModalEnvioHistorico() {
       if (!usuarioAtual) {
         alert('Entre ou crie sua conta gratuita primeiro para enviar o modelo de histórico.');
