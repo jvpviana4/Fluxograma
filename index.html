@@ -3089,6 +3089,15 @@
       document.getElementById('modalGradeHoraria').classList.remove('hidden');
     }
 
+    function formatarNomeSemestreExibicao(sem, idx) {
+      const codEsperado = obterSemestreAlvoDaColuna(idx);
+      const nomeAtual = String(sem?.nome || '').trim();
+      if (!nomeAtual || /^pr[óo]ximo semestre/i.test(nomeAtual) || /^semestre \+\d+/i.test(nomeAtual)) {
+        return `Semestre ${codEsperado}`;
+      }
+      return nomeAtual;
+    }
+
     function renderizarPlanejador() {
       const container = document.getElementById('conteudoPlanejador');
       const bannerRef = document.getElementById('bannerReferenciaHorarios');
@@ -3120,6 +3129,16 @@
       let acumulado = new Set(aprovadas);
       let optHaAcumulada = optHaJaFeita;
       let semestreConclusao = null;
+
+      let houveRenomeacao = false;
+      semestresPlanejados.forEach((s, i) => {
+        const novoNome = formatarNomeSemestreExibicao(s, i);
+        if (s.nome !== novoNome) {
+          s.nome = novoNome;
+          houveRenomeacao = true;
+        }
+      });
+      if (houveRenomeacao) salvarProgresso();
 
       container.innerHTML = semestresPlanejados.map((sem, idx) => {
         if (!sem.turmas) sem.turmas = {};
