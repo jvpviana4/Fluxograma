@@ -1472,8 +1472,36 @@
     }
 
     // =========================================================================
-    // CALCULADORA DE NOTAS COLABORATIVA & LEITURA DE PLANO DE ENSINO (PRO)
+    // CALCULADORA DE NOTAS COLABORATIVA (GRUPOS + SUB-ITENS) & PLANO DE ENSINO
     // =========================================================================
+    function normalizarEstruturaMateriaNotas(mat) {
+      if (!mat) return mat;
+      // Converte formato antigo (avaliacoes planas) para formato de grupos automaticamente
+      if (!Array.isArray(mat.grupos)) {
+        const antigas = Array.isArray(mat.avaliacoes) && mat.avaliacoes.length > 0
+          ? mat.avaliacoes
+          : [
+              { nome: 'P1', peso: 0.35, nota: '' },
+              { nome: 'P2', peso: 0.35, nota: '' },
+              { nome: 'P3 / Trab.', peso: 0.30, nota: '' }
+            ];
+        mat.grupos = [
+          {
+            nome: 'Avaliações',
+            peso: 1.0,
+            modo: 'ponderada',
+            itens: antigas.map(a => ({
+              nome: a.nome || 'Avaliação',
+              peso: Number(a.peso || 0),
+              nota: a.nota !== undefined && a.nota !== null ? a.nota : ''
+            }))
+          }
+        ];
+        delete mat.avaliacoes;
+      }
+      return mat;
+    }
+
     async function abrirCalculadoraNotas() {
       if (planoUsuario === 'gratis') {
         abrirModalPlanos();
@@ -1485,7 +1513,8 @@
       const inputMedia = document.getElementById('inputMediaAlvoNotas');
       if (inputMedia) inputMedia.value = mediaPadrao.toFixed(2);
 
-      // Se a lista de notas estiver vazia mas o usuário já planejou o Próximo Semestre, importa automaticamente
+      notasMaterias = (notasMaterias || []).map(normalizarEstruturaMateriaNotas);
+
       if (notasMaterias.length === 0 && semestresPlanejados.length > 0 && semestresPlanejados[0].materias?.length > 0) {
         importarMateriasDoPrimeiroSemestre(false);
       }
@@ -1519,7 +1548,6 @@
 
       const disciplinas = cursoAtual?.disciplinas || [];
       const optativas = cursoAtual?.optativas || [];
-      const existentes = new Set(notasMaterias.map(m => m.codigo));
       let adicionadas = 0;
 
       sem0.materias.forEach(cod => {
@@ -1534,10 +1562,25 @@
           codigo: cod,
           nome: info.nome,
           turma: turmaEscolhida,
-          avaliacoes: [
-            { nome: 'P1', peso: 0.35, nota: '' },
-            { nome: 'P2', peso: 0.35, nota: '' },
-            { nome: 'P3 / Trab.', peso: 0.30, nota: '' }
+          grupos: [
+            {
+              nome: 'Provas',
+              peso: 0.70,
+              modo: 'ponderada',
+              itens: [
+                { nome: 'P1', peso: 0.50, nota: '' },
+                { nome: 'P2', peso: 0.50, nota: '' }
+              ]
+            },
+            {
+              nome: 'Trabalhos / Listas',
+              peso: 0.30,
+              modo: 'simples',
+              itens: [
+                { nome: 'T1', peso: 0.50, nota: '' },
+                { nome: 'T2', peso: 0.50, nota: '' }
+              ]
+            }
           ]
         });
         adicionadas++;
@@ -1561,7 +1604,6 @@
       const sel = document.getElementById('selectAdicionarMateriaNota');
       const cod = sel?.value;
       if (!cod) return;
-
       if (notasMaterias.some(m => m.codigo === cod)) return;
 
       const info = (cursoAtual?.disciplinas || []).find(d => d.codigo === cod) ||
@@ -1574,9 +1616,16 @@
         codigo: cod,
         nome: info.nome,
         turma: turmaPlanejada,
-        avaliacoes: [
-          { nome: 'P1', peso: 0.50, nota: '' },
-          { nome: 'P2', peso: 0.50, nota: '' }
+        grupos: [
+          {
+            nome: 'Provas',
+            peso: 1.0,
+            modo: 'ponderada',
+            itens: [
+              { nome: 'P1', peso: 0.50, nota: '' },
+              { nome: 'P2', peso: 0.50, nota: '' }
+            ]
+          }
         ]
       });
 
@@ -1619,61 +1668,141 @@
       renderizarCalculadoraNotas();
     }
 
-    function adicionarAvaliacaoMateria(matIdx) {
+    function atualizarTurmaMateriaNota(matIdx, valor) {
       const mat = notasMaterias[matIdx];
       if (!mat) return;
-      const proxNum = mat.avaliacoes.length + 1;
-      mat.avaliacoes.push({ nome: `Aval. ${proxNum}`, peso: 0.25, nota: '' });
+      mat.turma = String(valor || '').trim().toUpperCase();
       salvarNotasAluno();
       renderizarCalculadoraNotas();
     }
 
-    function removerAvaliacaoMateria(matIdx, avIdx) {
-      const mat = notasMaterias[matIdx];
-      if (!mat || mat.avaliacoes.length <= 1) return;
-      mat.avaliacoes.splice(avIdx, 1);
+    function adicionarGrupoNota(matIdx) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      if (!mat) return;
+      const num = mat.grupos.length + 1;
+      mat.grupos.push({
+        nome: `Grupo ${num} (ex: Trabalhos)`,
+        peso: 0.30,
+        modo: 'simples',
+        itens: [{ nome: 'Item 1', peso: 1.0, nota: '' }]
+      });
       salvarNotasAluno();
       renderizarCalculadoraNotas();
     }
 
-    function atualizarCampoAvaliacao(matIdx, avIdx, campo, valor) {
-      const mat = notasMaterias[matIdx];
-      if (!mat || !mat.avaliacoes[avIdx]) return;
+    function removerGrupoNota(matIdx, grpIdx) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      if (!mat || mat.grupos.length <= 1) return;
+      mat.grupos.splice(grpIdx, 1);
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function atualizarGrupoNota(matIdx, grpIdx, campo, valor) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      const grp = mat?.grupos?.[grpIdx];
+      if (!grp) return;
 
       if (campo === 'nome') {
-        mat.avaliacoes[avIdx].nome = valor;
+        grp.nome = valor;
       } else if (campo === 'peso') {
         const num = parseFloat(String(valor).replace(',', '.'));
-        // Aceita tanto formato decimal (0.35) quanto percentual (35)
-        mat.avaliacoes[avIdx].peso = isNaN(num) ? 0 : (num > 1 ? num / 100 : num);
-      } else if (campo === 'nota') {
-        const limpo = String(valor).trim().replace(',', '.');
-        mat.avaliacoes[avIdx].nota = limpo === '' ? '' : Math.min(10, Math.max(0, parseFloat(limpo)));
-      } else if (campo === 'turma') {
-        mat.turma = String(valor).trim().toUpperCase();
+        grp.peso = isNaN(num) ? 0 : (num > 1 ? num / 100 : num);
+      } else if (campo === 'modo') {
+        grp.modo = valor === 'simples' ? 'simples' : 'ponderada';
       }
 
       salvarNotasAluno();
       renderizarCalculadoraNotas();
     }
 
+    function adicionarItemNoGrupo(matIdx, grpIdx) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      const grp = mat?.grupos?.[grpIdx];
+      if (!grp) return;
+      const prox = grp.itens.length + 1;
+      const prefixo = grp.nome.toLowerCase().includes('trab') ? 'T' : (grp.nome.toLowerCase().includes('lista') ? 'L' : 'P');
+      grp.itens.push({ nome: `${prefixo}${prox}`, peso: 0.25, nota: '' });
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function removerItemDoGrupo(matIdx, grpIdx, itemIdx) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      const grp = mat?.grupos?.[grpIdx];
+      if (!grp || grp.itens.length <= 1) return;
+      grp.itens.splice(itemIdx, 1);
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function atualizarItemDoGrupo(matIdx, grpIdx, itemIdx, campo, valor) {
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
+      const item = mat?.grupos?.[grpIdx]?.itens?.[itemIdx];
+      if (!item) return;
+
+      if (campo === 'nome') {
+        item.nome = valor;
+      } else if (campo === 'peso') {
+        const num = parseFloat(String(valor).replace(',', '.'));
+        item.peso = isNaN(num) ? 0 : (num > 1 ? num / 100 : num);
+      } else if (campo === 'nota') {
+        const limpo = String(valor).trim().replace(',', '.');
+        item.nota = limpo === '' ? '' : Math.min(10, Math.max(0, parseFloat(limpo)));
+      }
+
+      salvarNotasAluno();
+      renderizarCalculadoraNotas();
+    }
+
+    function descreverFormulaResumida(avaliacoesJson) {
+      if (!Array.isArray(avaliacoesJson) || avaliacoesJson.length === 0) return '';
+      // Formato agrupado novo
+      if (avaliacoesJson[0]?.itens) {
+        return avaliacoesJson.map(g => {
+          const pctG = Math.round(Number(g.peso || 0) * 100);
+          const sub = g.modo === 'simples'
+            ? `${g.itens.map(i => i.nome).join(', ')} (média simples)`
+            : g.itens.map(i => `${i.nome} ${Math.round(Number(i.peso || 0) * 100)}%`).join(' + ');
+          return `${g.nome} ${pctG}% [${sub}]`;
+        }).join(' + ');
+      }
+      // Formato plano legado
+      return avaliacoesJson.map(a => `${a.nome} ${Math.round(Number(a.peso || 0) * 100)}%`).join(' + ');
+    }
+
     async function compartilharFormulaTurma(matIdx) {
-      const mat = notasMaterias[matIdx];
+      const mat = normalizarEstruturaMateriaNotas(notasMaterias[matIdx]);
       if (!mat || !cursoAtual) return;
       if (!usuarioAtual) {
         alert('Entre na sua conta para compartilhar a fórmula com a turma.');
         return;
       }
 
-      const somaPesos = mat.avaliacoes.reduce((acc, a) => acc + Number(a.peso || 0), 0);
-      if (Math.abs(somaPesos - 1.0) > 0.02) {
-        alert(`⚠️ A soma dos pesos precisa fechar 100% (ou 1.00) antes de compartilhar. Soma atual: ${Math.round(somaPesos * 100)}%.`);
+      const somaGrupos = mat.grupos.reduce((acc, g) => acc + Number(g.peso || 0), 0);
+      if (Math.abs(somaGrupos - 1.0) > 0.02) {
+        alert(`⚠️ A soma dos pesos dos grupos principais precisa fechar 100%. Soma atual: ${Math.round(somaGrupos * 100)}%.`);
         return;
       }
 
-      const estruturaLimpa = mat.avaliacoes.map(a => ({
-        nome: String(a.nome || 'Avaliação').trim(),
-        peso: Number(a.peso || 0)
+      for (const g of mat.grupos) {
+        if (g.modo !== 'simples') {
+          const somaSub = g.itens.reduce((acc, it) => acc + Number(it.peso || 0), 0);
+          if (Math.abs(somaSub - 1.0) > 0.02) {
+            alert(`⚠️ No grupo "${g.nome}", a soma dos sub-pesos precisa fechar 100% (atual: ${Math.round(somaSub * 100)}%).`);
+            return;
+          }
+        }
+      }
+
+      const estruturaLimpa = mat.grupos.map(g => ({
+        nome: String(g.nome || 'Grupo').trim(),
+        peso: Number(g.peso || 0),
+        modo: g.modo === 'simples' ? 'simples' : 'ponderada',
+        itens: g.itens.map(it => ({
+          nome: String(it.nome || 'Avaliação').trim(),
+          peso: g.modo === 'simples' ? Number((1 / g.itens.length).toFixed(4)) : Number(it.peso || 0)
+        }))
       }));
 
       const turmaSalvar = mat.turma || 'GERAL';
@@ -1705,12 +1834,31 @@
       const modelo = formulasTurmasCache[chaveCache];
       if (!mat || !modelo || !Array.isArray(modelo.avaliacoes)) return;
 
-      mat.avaliacoes = modelo.avaliacoes.map(a => ({
-        nome: a.nome,
-        peso: Number(a.peso || 0),
-        nota: ''
-      }));
+      if (modelo.avaliacoes[0]?.itens) {
+        mat.grupos = modelo.avaliacoes.map(g => ({
+          nome: g.nome,
+          peso: Number(g.peso || 0),
+          modo: g.modo === 'simples' ? 'simples' : 'ponderada',
+          itens: (g.itens || []).map(it => ({
+            nome: it.nome,
+            peso: Number(it.peso || 0),
+            nota: ''
+          }))
+        }));
+      } else {
+        mat.grupos = [{
+          nome: 'Avaliações',
+          peso: 1.0,
+          modo: 'ponderada',
+          itens: modelo.avaliacoes.map(a => ({
+            nome: a.nome,
+            peso: Number(a.peso || 0),
+            nota: ''
+          }))
+        }];
+      }
 
+      delete mat.avaliacoes;
       salvarNotasAluno();
       renderizarCalculadoraNotas();
     }
@@ -1722,6 +1870,120 @@
         inp.value = '';
         inp.click();
       }
+    }
+
+    function extrairGruposDeTextoPlanoEnsino(texto) {
+      const gruposDetectados = [];
+
+      // 1. Detecta fórmulas hierárquicas do tipo: MF = 0,7 * (0,3P1 + 0,3P2 + 0,4P3) + 0,3T
+      const regexFormula = /(?:MF|M[ée]dia\s*Final)\s*=\s*([^\n;]{8,140})/i;
+      const matchF = texto.match(regexFormula);
+
+      if (matchF) {
+        const expr = matchF[1];
+        // Extrai blocos com parênteses: ex. 0,7 * (0,3P1 + 0,3P2 + 0,4P3)
+        const regexParen = /(\d[.,]\d+)\s*[×*xX]?\s*\(([^)]+)\)/g;
+        let mp;
+        let exprRestante = expr;
+
+        while ((mp = regexParen.exec(expr)) !== null) {
+          const pesoGrupo = parseFloat(mp[1].replace(',', '.'));
+          const dentro = mp[2];
+          exprRestante = exprRestante.replace(mp[0], ' ');
+
+          const itens = [];
+          const regexTermo = /(\d[.,]\d+)\s*[×*xX]?\s*([A-Za-zÀ-ÿ0-9_]+)/g;
+          let mt;
+          while ((mt = regexTermo.exec(dentro)) !== null) {
+            itens.push({
+              nome: mt[2].trim(),
+              peso: parseFloat(mt[1].replace(',', '.')),
+              nota: ''
+            });
+          }
+
+          if (itens.length > 0 && pesoGrupo > 0 && pesoGrupo <= 1) {
+            const ehProva = itens.every(i => /^P\d/i.test(i.nome));
+            gruposDetectados.push({
+              nome: ehProva ? 'Provas' : 'Avaliações',
+              peso: pesoGrupo,
+              modo: 'ponderada',
+              itens
+            });
+          }
+        }
+
+        // Extrai termos externos aos parênteses: ex. + 0,3T ou + 0,3L
+        const regexExterno = /(\d[.,]\d+)\s*[×*xX]?\s*([A-Za-zÀ-ÿ0-9_]+)/g;
+        let me;
+        while ((me = regexExterno.exec(exprRestante)) !== null) {
+          const pesoExt = parseFloat(me[1].replace(',', '.'));
+          const simbolo = me[2].trim();
+          if (pesoExt <= 0 || pesoExt > 1) continue;
+
+          // Verifica se o texto menciona quantidade de trabalhos/listas (ex: "Três trabalhos", "4 listas")
+          const mapaQtd = { 'dois': 2, 'duas': 2, 'três': 3, 'tres': 3, 'quatro': 4, 'cinco': 5, 'seis': 6 };
+          let qtdItens = 1;
+          let nomeGrupo = simbolo;
+
+          if (/^T/i.test(simbolo)) {
+            nomeGrupo = 'Trabalhos';
+            const mQtd = texto.match(/\b(dois|duas|tr[êe]s|quatro|cinco|seis|\d)\s+trabalhos?\b/i);
+            if (mQtd) {
+              const raw = mQtd[1].toLowerCase();
+              qtdItens = mapaQtd[raw] || Number(raw) || 1;
+            }
+          } else if (/^L/i.test(simbolo)) {
+            nomeGrupo = 'Listas';
+            const mQtd = texto.match(/\b(dois|duas|tr[êe]s|quatro|cinco|seis|\d)\s+listas?\b/i);
+            if (mQtd) {
+              const raw = mQtd[1].toLowerCase();
+              qtdItens = mapaQtd[raw] || Number(raw) || 1;
+            }
+          }
+
+          const itensExt = Array.from({ length: qtdItens }, (_, k) => ({
+            nome: qtdItens > 1 ? `${simbolo.replace(/[^A-Za-z]/g, '') || 'T'}${k + 1}` : simbolo,
+            peso: Number((1 / qtdItens).toFixed(4)),
+            nota: ''
+          }));
+
+          gruposDetectados.push({
+            nome: nomeGrupo,
+            peso: pesoExt,
+            modo: qtdItens > 1 ? 'simples' : 'ponderada',
+            itens: itensExt
+          });
+        }
+
+        if (gruposDetectados.length > 0) return gruposDetectados;
+      }
+
+      // 2. Fallback: busca porcentagens explícitas (ex: P1 30%, Prova 1 (40%), Trabalho 30%)
+      const regexPadrao = /\b(P[1-4]|Prova\s*[1-4]|Trabalho(?:\s*[1-3])?|Listas?|Semin[áa]rio|Projeto|Relat[óo]rio|M[ée]dia\s*Pr[áa]tica)\b[^%\d]{0,18}(\d{1,2}(?:[.,]\d+)?)\s*%/gi;
+      const encontradas = [];
+      const vistos = new Set();
+      let m;
+
+      while ((m = regexPadrao.exec(texto)) !== null) {
+        const nome = m[1].trim();
+        const pct = parseFloat(m[2].replace(',', '.'));
+        if (pct > 0 && pct <= 100 && !vistos.has(nome.toUpperCase())) {
+          vistos.add(nome.toUpperCase());
+          encontradas.push({ nome, peso: Number((pct / 100).toFixed(4)), nota: '' });
+        }
+      }
+
+      if (encontradas.length > 0) {
+        return [{
+          nome: 'Avaliações',
+          peso: 1.0,
+          modo: 'ponderada',
+          itens: encontradas
+        }];
+      }
+
+      return null;
     }
 
     async function processarPlanoEnsinoPdf(event) {
@@ -1738,30 +2000,17 @@
           texto += content.items.map(it => it.str).join(' ') + '\n';
         }
 
-        // Busca padrões comuns de avaliação em planos de ensino (ex: P1 (30%), Prova 1: 0,35, Trabalho 20%)
-        const regexPadrao = /\b(P[1-4]|Prova\s*[1-4]|Trabalho(?:\s*[1-3])?|Listas?|Semin[áa]rio|Projeto|Relat[óo]rio|M[ée]dia\s*Pr[áa]tica)\b[^%\d]{0,18}(\d{1,2}(?:[.,]\d+)?)\s*%/gi;
-        const encontradas = [];
-        const vistos = new Set();
-        let m;
-
-        while ((m = regexPadrao.exec(texto)) !== null) {
-          const nome = m[1].trim();
-          const pct = parseFloat(m[2].replace(',', '.'));
-          if (pct > 0 && pct <= 100 && !vistos.has(nome.toUpperCase())) {
-            vistos.add(nome.toUpperCase());
-            encontradas.push({ nome, peso: Number((pct / 100).toFixed(4)), nota: '' });
-          }
-        }
-
-        if (encontradas.length === 0) {
-          alert('Não encontramos porcentagens explícitas (ex: "P1 30%") neste PDF. Preencha os campos manualmente e clique em "Compartilhar com a turma" para ajudar seus colegas!');
+        const gruposExtraidos = extrairGruposDeTextoPlanoEnsino(texto);
+        if (!gruposExtraidos) {
+          alert('Não encontramos a fórmula explícita neste PDF. Monte os grupos manualmente (ex: Provas 70% e Trabalhos 30%) e clique em "Compartilhar com a turma"!');
           return;
         }
 
-        notasMaterias[materiaAlvoPdfPlano].avaliacoes = encontradas;
+        notasMaterias[materiaAlvoPdfPlano].grupos = gruposExtraidos;
+        delete notasMaterias[materiaAlvoPdfPlano].avaliacoes;
         await salvarNotasAluno();
         renderizarCalculadoraNotas();
-        alert(`✅ Extraímos ${encontradas.length} avaliação(ões) do Plano de Ensino! Confira se a soma fecha 100% e ajuste se necessário.`);
+        alert(`✅ Fórmula extraída do Plano de Ensino (${gruposExtraidos.length} grupo(s))! Confira os pesos e clique em "Compartilhar com a turma" para ajudar seus colegas.`);
       } catch (err) {
         console.error(err);
         alert('Não foi possível ler este PDF do Plano de Ensino.');
@@ -1769,32 +2018,58 @@
     }
 
     function calcularResumoNotasMateria(mat, mediaAlvo) {
-      let somaPesosTotal = 0;
-      let pontosGarantidos = 0;
-      let pesoConcluido = 0;
-      let pesoRestante = 0;
-      const avaliacoesEmAberto = [];
+      normalizarEstruturaMateriaNotas(mat);
 
-      mat.avaliacoes.forEach(a => {
-        const peso = Number(a.peso || 0);
-        somaPesosTotal += peso;
-        if (a.nota !== '' && a.nota !== null && !isNaN(Number(a.nota))) {
-          pontosGarantidos += Number(a.nota) * peso;
-          pesoConcluido += peso;
+      let somaPesosGrupos = 0;
+      let pontosGarantidos = 0;
+      let pesoEfetivoRestante = 0;
+      const avaliacoesEmAberto = [];
+      const gruposInvalidos = [];
+
+      mat.grupos.forEach(grp => {
+        const pesoGrupo = Number(grp.peso || 0);
+        somaPesosGrupos += pesoGrupo;
+
+        const itens = Array.isArray(grp.itens) ? grp.itens : [];
+        if (itens.length === 0) return;
+
+        if (grp.modo === 'simples') {
+          const pesoItemEfetivo = pesoGrupo / itens.length;
+          itens.forEach(it => {
+            if (it.nota !== '' && it.nota !== null && !isNaN(Number(it.nota))) {
+              pontosGarantidos += Number(it.nota) * pesoItemEfetivo;
+            } else {
+              pesoEfetivoRestante += pesoItemEfetivo;
+              avaliacoesEmAberto.push(it.nome || grp.nome);
+            }
+          });
         } else {
-          pesoRestante += peso;
-          avaliacoesEmAberto.push(a.nome || 'Avaliação');
+          let somaSub = 0;
+          itens.forEach(it => {
+            const pesoSub = Number(it.peso || 0);
+            somaSub += pesoSub;
+            const pesoItemEfetivo = pesoGrupo * pesoSub;
+            if (it.nota !== '' && it.nota !== null && !isNaN(Number(it.nota))) {
+              pontosGarantidos += Number(it.nota) * pesoItemEfetivo;
+            } else {
+              pesoEfetivoRestante += pesoItemEfetivo;
+              avaliacoesEmAberto.push(it.nome || grp.nome);
+            }
+          });
+          if (Math.abs(somaSub - 1.0) > 0.02) {
+            gruposInvalidos.push(`${grp.nome} (${Math.round(somaSub * 100)}%)`);
+          }
         }
       });
 
       const pontosFaltantes = Math.max(0, mediaAlvo - pontosGarantidos);
-      const notaNecessaria = pesoRestante > 0 ? (pontosFaltantes / pesoRestante) : null;
+      const notaNecessaria = pesoEfetivoRestante > 0 ? (pontosFaltantes / pesoEfetivoRestante) : null;
 
       return {
-        somaPesosTotal,
+        somaPesosGrupos,
+        gruposInvalidos,
         pontosGarantidos,
-        pesoConcluido,
-        pesoRestante,
+        pesoEfetivoRestante,
         avaliacoesEmAberto,
         pontosFaltantes,
         notaNecessaria
@@ -1820,18 +2095,18 @@
       }
 
       container.innerHTML = notasMaterias.map((mat, matIdx) => {
+        normalizarEstruturaMateriaNotas(mat);
         const resumo = calcularResumoNotasMateria(mat, mediaAlvo);
-        const pctPesos = Math.round(resumo.somaPesosTotal * 100);
-        const pesosValidos = Math.abs(resumo.somaPesosTotal - 1.0) <= 0.02;
+        const pctGrupos = Math.round(resumo.somaPesosGrupos * 100);
+        const gruposValidos = Math.abs(resumo.somaPesosGrupos - 1.0) <= 0.02 && resumo.gruposInvalidos.length === 0;
 
-        // Verifica se existe fórmula compartilhada para esta disciplina/turma
         const chaveTurma = mat.turma ? `${mat.codigo}_${mat.turma}` : '';
         const chaveGeral = `${mat.codigo}_GERAL`;
         const chaveDisponivel = (chaveTurma && formulasTurmasCache[chaveTurma]) ? chaveTurma : (formulasTurmasCache[chaveGeral] ? chaveGeral : '');
 
         const bannerFormulaTurma = chaveDisponivel ? `
           <div class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex flex-wrap items-center justify-between gap-2">
-            <span>💡 Fórmula compartilhada encontrada para <strong>${escaparHtml(mat.codigo)}</strong> (${formulasTurmasCache[chaveDisponivel].avaliacoes.map(a => `${a.nome} ${Math.round(a.peso * 100)}%`).join(' + ')}).</span>
+            <span>💡 Fórmula compartilhada encontrada para <strong>${escaparHtml(mat.codigo)}</strong>: ${escaparHtml(descreverFormulaResumida(formulasTurmasCache[chaveDisponivel].avaliacoes))}.</span>
             <button type="button" onclick="aplicarFormulaCompartilhada(${matIdx}, '${escaparHtml(chaveDisponivel)}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-[11px] transition">
               Usar modelo da turma
             </button>
@@ -1839,9 +2114,11 @@
         ` : '';
 
         let statusHtml = '';
-        if (!pesosValidos) {
-          statusHtml = `<div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ A soma dos pesos está em <strong>${pctPesos}%</strong>. Ajuste para fechar <strong>100%</strong>.</div>`;
-        } else if (resumo.pesoRestante <= 0.001) {
+        if (Math.abs(resumo.somaPesosGrupos - 1.0) > 0.02) {
+          statusHtml = `<div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ A soma dos grupos principais está em <strong>${pctGrupos}%</strong>. Ajuste para fechar <strong>100%</strong>.</div>`;
+        } else if (resumo.gruposInvalidos.length > 0) {
+          statusHtml = `<div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">⚠️ Ajuste os sub-pesos dentro de: <strong>${escaparHtml(resumo.gruposInvalidos.join(', '))}</strong> para fecharem 100% (ou mude para Média Simples).</div>`;
+        } else if (resumo.pesoEfetivoRestante <= 0.001) {
           const passou = resumo.pontosGarantidos >= mediaAlvo - 0.001;
           statusHtml = passou
             ? `<div class="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold">🎉 Média final: <span class="text-base">${resumo.pontosGarantidos.toFixed(2)}</span> — Aprovado direto (alvo: ${mediaAlvo.toFixed(2)})!</div>`
@@ -1856,20 +2133,74 @@
             : `<div class="px-3.5 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs font-semibold">🎯 Pontos garantidos: <strong>${resumo.pontosGarantidos.toFixed(2)}</strong> · Precisa tirar <span class="text-sm font-extrabold text-indigo-700">${nec.toFixed(2)}</span> de média em <strong>${escaparHtml(resumo.avaliacoesEmAberto.join(' / '))}</strong> para passar com ${mediaAlvo.toFixed(2)}.</div>`;
         }
 
-        const linhasAvaliacoes = mat.avaliacoes.map((av, avIdx) => {
-          const pesoPct = Math.round(Number(av.peso || 0) * 100);
+        const gruposHtml = mat.grupos.map((grp, grpIdx) => {
+          const pctGrupo = Math.round(Number(grp.peso || 0) * 100);
+          const ehSimples = grp.modo === 'simples';
+          const somaSubPct = Math.round(grp.itens.reduce((acc, it) => acc + Number(it.peso || 0), 0) * 100);
+
+          const linhasItens = grp.itens.map((it, itemIdx) => {
+            const pesoSubPct = ehSimples
+              ? Math.round(100 / grp.itens.length)
+              : Math.round(Number(it.peso || 0) * 100);
+            const pesoRealNota = ehSimples
+              ? (Number(grp.peso || 0) / grp.itens.length)
+              : (Number(grp.peso || 0) * Number(it.peso || 0));
+
+            return `
+              <div class="grid grid-cols-12 gap-2 items-center">
+                <input type="text" value="${escaparHtml(it.nome)}" onchange="atualizarItemDoGrupo(${matIdx}, ${grpIdx}, ${itemIdx}, 'nome', this.value)" placeholder="Ex: P1" class="col-span-5 sm:col-span-6 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium" />
+                <div class="col-span-3 sm:col-span-2 relative" title="Vale ${(pesoRealNota * 100).toFixed(1)}% da nota final">
+                  <input type="number" step="1" min="0" max="100" ${ehSimples ? 'disabled' : ''} value="${pesoSubPct}" onchange="atualizarItemDoGrupo(${matIdx}, ${grpIdx}, ${itemIdx}, 'peso', this.value)" class="w-full text-xs border border-slate-300 rounded-lg pl-2 pr-5 py-1.5 text-right font-semibold ${ehSimples ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-800'}" />
+                  <span class="absolute right-2 top-1.5 text-[11px] text-slate-400">%</span>
+                </div>
+                <div class="col-span-3">
+                  <input type="number" step="0.1" min="0" max="10" value="${it.nota !== '' && it.nota !== null ? it.nota : ''}" placeholder="Nota" onchange="atualizarItemDoGrupo(${matIdx}, ${grpIdx}, ${itemIdx}, 'nota', this.value)" class="w-full text-xs bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-slate-900 text-right font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="col-span-1 text-right">
+                  <button type="button" onclick="removerItemDoGrupo(${matIdx}, ${grpIdx}, ${itemIdx})" title="Remover item" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
           return `
-            <div class="grid grid-cols-12 gap-2 items-center">
-              <input type="text" value="${escaparHtml(av.nome)}" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'nome', this.value)" placeholder="Ex: P1" class="col-span-5 sm:col-span-6 text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium" />
-              <div class="col-span-3 sm:col-span-2 relative">
-                <input type="number" step="1" min="0" max="100" value="${pesoPct}" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'peso', this.value)" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg pl-2 pr-5 py-1.5 text-slate-800 text-right font-semibold" />
-                <span class="absolute right-2 top-1.5 text-[11px] text-slate-400">%</span>
+            <div class="rounded-xl bg-slate-50/90 border border-slate-200 p-3.5 space-y-2.5">
+              <!-- Cabeçalho do Grupo (ex: Provas 70%, Trabalhos 30%) -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                  <input type="text" value="${escaparHtml(grp.nome)}" onchange="atualizarGrupoNota(${matIdx}, ${grpIdx}, 'nome', this.value)" placeholder="Nome do grupo (ex: Provas)" class="text-xs font-extrabold bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-800 flex-1 max-w-[210px]" />
+                  <div class="relative w-20">
+                    <input type="number" step="1" min="0" max="100" value="${pctGrupo}" onchange="atualizarGrupoNota(${matIdx}, ${grpIdx}, 'peso', this.value)" class="w-full text-xs font-extrabold bg-indigo-50 border border-indigo-200 rounded-lg pl-2 pr-5 py-1 text-indigo-800 text-right" />
+                    <span class="absolute right-2 top-1 text-[11px] text-indigo-500 font-bold">%</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <select onchange="atualizarGrupoNota(${matIdx}, ${grpIdx}, 'modo', this.value)" class="text-[11px] font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700">
+                    <option value="ponderada" ${!ehSimples ? 'selected' : ''}>Sub-pesos (%)</option>
+                    <option value="simples" ${ehSimples ? 'selected' : ''}>Média simples (iguais)</option>
+                  </select>
+                  ${mat.grupos.length > 1 ? `
+                    <button type="button" onclick="removerGrupoNota(${matIdx}, ${grpIdx})" title="Remover grupo" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
+                  ` : ''}
+                </div>
               </div>
-              <div class="col-span-3">
-                <input type="number" step="0.1" min="0" max="10" value="${av.nota !== '' && av.nota !== null ? av.nota : ''}" placeholder="Nota" onchange="atualizarCampoAvaliacao(${matIdx}, ${avIdx}, 'nota', this.value)" class="w-full text-xs bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-slate-900 text-right font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+
+              <div class="space-y-1.5">
+                <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                  <span class="col-span-5 sm:col-span-6">Avaliação</span>
+                  <span class="col-span-3 sm:col-span-2 text-right">${ehSimples ? 'Rateio' : 'Sub-peso'}</span>
+                  <span class="col-span-3 text-right">Nota (0–10)</span>
+                  <span class="col-span-1"></span>
+                </div>
+                ${linhasItens}
               </div>
-              <div class="col-span-1 text-right">
-                <button type="button" onclick="removerAvaliacaoMateria(${matIdx}, ${avIdx})" title="Remover avaliação" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button>
+
+              <div class="flex items-center justify-between pt-1">
+                <button type="button" onclick="adicionarItemNoGrupo(${matIdx}, ${grpIdx})" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">
+                  + Adicionar item neste grupo
+                </button>
+                ${!ehSimples ? `<span class="text-[10px] font-semibold ${Math.abs(somaSubPct - 100) <= 2 ? 'text-slate-400' : 'text-amber-600'}">Soma interna: ${somaSubPct}%</span>` : `<span class="text-[10px] text-slate-400">Dividido igualmente entre ${grp.itens.length} item(ns)</span>`}
               </div>
             </div>
           `;
@@ -1881,7 +2212,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-extrabold text-indigo-700">${escaparHtml(mat.codigo)}</span>
-                  <input type="text" value="${escaparHtml(mat.turma || '')}" placeholder="Turma (ex: 05602)" onchange="atualizarCampoAvaliacao(${matIdx}, 0, 'turma', this.value)" class="text-[11px] uppercase bg-slate-50 border border-slate-300 rounded px-2 py-0.5 w-28 text-slate-700 font-semibold" />
+                  <input type="text" value="${escaparHtml(mat.turma || '')}" placeholder="Turma (ex: 08602)" onchange="atualizarTurmaMateriaNota(${matIdx}, this.value)" class="text-[11px] uppercase bg-slate-50 border border-slate-300 rounded px-2 py-0.5 w-28 text-slate-700 font-semibold" />
                 </div>
                 <h4 class="text-sm sm:text-base font-extrabold text-slate-900 truncate mt-0.5">${escaparHtml(mat.nome)}</h4>
               </div>
@@ -1901,21 +2232,15 @@
 
             ${bannerFormulaTurma}
 
-            <div class="space-y-2">
-              <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
-                <span class="col-span-5 sm:col-span-6">Avaliação</span>
-                <span class="col-span-3 sm:col-span-2 text-right">Peso (%)</span>
-                <span class="col-span-3 text-right">Nota (0–10)</span>
-                <span class="col-span-1"></span>
-              </div>
-              ${linhasAvaliacoes}
+            <div class="space-y-3">
+              ${gruposHtml}
             </div>
 
             <div class="flex items-center justify-between pt-1">
-              <button type="button" onclick="adicionarAvaliacaoMateria(${matIdx})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-                + Adicionar avaliação
+              <button type="button" onclick="adicionarGrupoNota(${matIdx})" class="text-xs font-semibold text-slate-700 hover:text-indigo-700 bg-slate-100 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition">
+                + Novo grupo de avaliação (ex: Trabalhos, Listas)
               </button>
-              <span class="text-[11px] font-semibold ${pesosValidos ? 'text-slate-500' : 'text-amber-600'}">Soma dos pesos: ${pctPesos}%</span>
+              <span class="text-[11px] font-semibold ${gruposValidos ? 'text-slate-500' : 'text-amber-600'}">Total dos grupos: ${pctGrupos}%</span>
             </div>
 
             ${statusHtml}
