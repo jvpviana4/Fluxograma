@@ -2607,7 +2607,6 @@
         return `${hor}::${profs}`;
       };
 
-      // Agrupa primeiro por horário + professor para descobrir quantas combinações distintas existem
       const gruposPorHorarioProf = new Map();
       todas.forEach(t => {
         const sig = assinaturaHorarioProf(t);
@@ -2629,18 +2628,13 @@
         }
       });
 
-      // Ordena os grupos distintos pela melhor prioridade e, em empate, por horário/turma
       const gruposDistintos = Array.from(gruposPorHorarioProf.values()).sort((a, b) => {
         if (a.melhorPrio.nivel !== b.melhorPrio.nivel) return a.melhorPrio.nivel - b.melhorPrio.nivel;
         return a.melhorTurma.turma.localeCompare(b.melhorTurma.turma);
       });
 
-      // Monta as opções agrupadas: prioriza até 2 opções de maior destaque (próprio curso + alternativa),
-      // ou até 3 se houver 3 combinações distintas com prioridades próximas
-      const limiteExibicao = gruposDistintos.length >= 3 ? 3 : 2;
-      const escolhidos = gruposDistintos.slice(0, limiteExibicao);
-
-      return escolhidos.map(g => {
+      // Retorna todas as combinações distintas de horário/professor (sem cortar artificialmente em 2 ou 3)
+      return gruposDistintos.map(g => {
         const codigosIrmas = g.turmasTodas.map(item => item.turma).sort();
         return {
           ...g.melhorTurma,
