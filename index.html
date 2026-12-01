@@ -2607,66 +2607,50 @@
         return `${hor}::${profs}`;
       };
 
-      const ordenada = [...todas].sort((a, b) => {
-        const pA = calcularPrioridadeMatricula(a, semIdx).nivel;
-        const pB = calcularPrioridadeMatricula(b, semIdx).nivel;
-        if (pA !== pB) return pA - pB;
-        return a.turma.localeCompare(b.turma);
-      });
-
-      // Agrupa turmas que compartilham os mesmos horários e professores
-      const gruposPorAssinatura = new Map();
-      ordenada.forEach(t => {
+      // Agrupa primeiro por horário + professor para descobrir quantas combinações distintas existem
+      const gruposPorHorarioProf = new Map();
+      todas.forEach(t => {
+        const sig = assinaturaHorarioProf(t);
         const prio = calcularPrioridadeMatricula(t, semIdx);
-        const chave = `${assinaturaHorarioProf(t)}::P${prio.nivel}`;
-        if (!gruposPorAssinatura.has(chave)) {
-          gruposPorAssinatura.set(chave, {
-            representante: { ...t },
-            turmasIrmas: [t.turma],
-            prioridade: prio
+        if (!gruposPorHorarioProf.has(sig)) {
+          gruposPorHorarioProf.set(sig, {
+            sig,
+            turmasTodas: [t],
+            melhorPrio: prio,
+            melhorTurma: t
           });
         } else {
-          gruposPorAssinatura.get(chave).turmasIrmas.push(t.turma);
+          const g = gruposPorHorarioProf.get(sig);
+          g.turmasTodas.push(t);
+          if (prio.nivel < g.melhorPrio.nivel) {
+            g.melhorPrio = prio;
+            g.melhorTurma = t;
+          }
         }
       });
 
-      const gruposOrdenados = Array.from(gruposPorAssinatura.values()).sort((a, b) => {
-        if (a.prioridade.nivel !== b.prioridade.nivel) return a.prioridade.nivel - b.prioridade.nivel;
-        return a.turmasIrmas[0].localeCompare(b.turmasIrmas[0]);
+      // Ordena os grupos distintos pela melhor prioridade e, em empate, por horário/turma
+      const gruposDistintos = Array.from(gruposPorHorarioProf.values()).sort((a, b) => {
+        if (a.melhorPrio.nivel !== b.melhorPrio.nivel) return a.melhorPrio.nivel - b.melhorPrio.nivel;
+        return a.melhorTurma.turma.localeCompare(b.melhorTurma.turma);
       });
 
-      const opcoesFinais = [];
-      const melhorProprioCurso = gruposOrdenados.find(g => g.prioridade.nivel <= 5);
-      if (melhorProprioCurso) {
-        opcoesFinais.push({
-          ...melhorProprioCurso.representante,
-          turma: melhorProprioCurso.turmasIrmas[0],
-          turmas_agrupadas: melhorProprioCurso.turmasIrmas,
-          rotulo_grupo: melhorProprioCurso.turmasIrmas.length > 1
-            ? `T.${melhorProprioCurso.turmasIrmas.join(' / ')}`
-            : `T.${melhorProprioCurso.turmasIrmas[0]}`
-        });
-      }
+      // Monta as opções agrupadas: prioriza até 2 opções de maior destaque (próprio curso + alternativa),
+      // ou até 3 se houver 3 combinações distintas com prioridades próximas
+      const limiteExibicao = gruposDistintos.length >= 3 ? 3 : 2;
+      const escolhidos = gruposDistintos.slice(0, limiteExibicao);
 
-      const alternativa = gruposOrdenados.find(g => {
-        if (!melhorProprioCurso) return true;
-        const sigMelhor = assinaturaHorarioProf(melhorProprioCurso.representante);
-        const sigAtual = assinaturaHorarioProf(g.representante);
-        return sigAtual !== sigMelhor || g.turmasIrmas[0] !== melhorProprioCurso.turmasIrmas[0];
+      return escolhidos.map(g => {
+        const codigosIrmas = g.turmasTodas.map(item => item.turma).sort();
+        return {
+          ...g.melhorTurma,
+          turma: g.melhorTurma.turma,
+          turmas_agrupadas: codigosIrmas,
+          rotulo_grupo: codigosIrmas.length > 1
+            ? `T.${codigosIrmas.join(' / ')}`
+            : `T.${g.melhorTurma.turma}`
+        };
       });
-
-      if (alternativa) {
-        opcoesFinais.push({
-          ...alternativa.representante,
-          turma: alternativa.turmasIrmas[0],
-          turmas_agrupadas: alternativa.turmasIrmas,
-          rotulo_grupo: alternativa.turmasIrmas.length > 1
-            ? `T.${alternativa.turmasIrmas.join(' / ')}`
-            : `T.${alternativa.turmasIrmas[0]}`
-        });
-      }
-
-      return opcoesFinais.slice(0, 2);
     }
 
     function detectarChoquesNoSemestre(sem, semIdx = 0) {
