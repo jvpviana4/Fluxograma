@@ -1250,6 +1250,43 @@
       }
     }
 
+    function obterNomeDisciplinaPorCodigo(codigo) {
+      const cod = String(codigo || '').trim().toUpperCase();
+      if (!cod) return '';
+      const obr = (cursoAtual?.disciplinas || []).find(d => d.codigo === cod);
+      if (obr?.nome) return obr.nome;
+      const opt = (cursoAtual?.optativas || []).find(o => o.codigo === cod);
+      if (opt?.nome) return opt.nome;
+      for (const c of catalogoCurriculos) {
+        const dMatch = (c.disciplinas || []).find(d => d.codigo === cod);
+        if (dMatch?.nome) return dMatch.nome;
+        const oMatch = (c.optativas || []).find(o => o.codigo === cod);
+        if (oMatch?.nome) return oMatch.nome;
+      }
+      return '';
+    }
+
+    function formatarCodigoComNome(codigo) {
+      const cod = String(codigo || '').trim().toUpperCase();
+      const nome = obterNomeDisciplinaPorCodigo(cod);
+      return nome ? `${cod} (${nome})` : cod;
+    }
+
+    function descreverRequisitosCompletos(disc) {
+      const partes = [];
+      if (disc.pre_ch) {
+        partes.push(`Carga horária mínima: ${disc.pre_ch} H/A`);
+      }
+      const grupos = disc.prereq_grupos || [];
+      if (grupos.length > 0) {
+        const gruposFmt = grupos.map(grupo =>
+          grupo.map(cod => formatarCodigoComNome(cod)).join(' + ')
+        );
+        partes.push(`Pré-requisito(s): ${gruposFmt.join(' OU ')}`);
+      }
+      return partes.length > 0 ? partes.join(' · ') : 'Sem pré-requisitos';
+    }
+
     function verificarElegibilidade(disc, setConcluidas, chAcumulada) {
       if (setConcluidas.has(disc.codigo)) return { status: 'aprovada', motivo: '' };
 
@@ -1262,7 +1299,12 @@
         const algumGrupoAtendido = grupos.some(grupo => grupo.every(cod => setConcluidas.has(cod)));
         if (!algumGrupoAtendido) {
           const faltantes = grupos[0].filter(cod => !setConcluidas.has(cod));
-          return { status: 'bloqueada', motivo: `Falta: ${faltantes.join(', ')}` };
+          const faltantesComNome = faltantes.map(cod => formatarCodigoComNome(cod));
+          return {
+            status: 'bloqueada',
+            motivo: `Falta: ${faltantes.join(', ')}`,
+            detalheTooltip: `Falta concluir: ${faltantesComNome.join(', ')}`
+          };
         }
       }
 
@@ -1326,14 +1368,40 @@
             badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-600 text-white">Apta</span>`;
           }
 
+          const reqResumo = descreverRequisitosCompletos(d);
+          const textoHover = d.estado.status === 'bloqueada' && d.estado.detalheTooltip
+            ? `${d.estado.detalheTooltip} · ${reqResumo}`
+            : reqResumo;
+
+          const bloqueioDetalheHtml = d.estado.status === 'bloqueada'
+            ? (() => {
+                const grupos = d.prereq_grupos || [];
+                const faltantesCod = grupos.length > 0 && !grupos.some(g => g.every(c => aprovadas.has(c)))
+                  ? grupos[0].filter(c => !aprovadas.has(c))
+                  : [];
+                if (faltantesCod.length > 0) {
+                  const itens = faltantesCod.map(c => {
+                    const nm = obterNomeDisciplinaPorCodigo(c);
+                    return `<li><strong class="text-slate-700">${escaparHtml(c)}</strong>${nm ? ` — ${escaparHtml(nm)}` : ''}</li>`;
+                  }).join('');
+                  return `<div class="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600"><span class="font-semibold text-slate-700 block mb-0.5">Pré-requisito pendente:</span><ul class="list-disc pl-4 space-y-0.5 leading-snug">${itens}</ul></div>`;
+                }
+                if (d.pre_ch && chConcluida < d.pre_ch) {
+                  return `<div class="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600">Exige <strong class="text-slate-700">${d.pre_ch} H/A</strong> (você tem ${chConcluida} H/A).</div>`;
+                }
+                return '';
+              })()
+            : '';
+
           return `
-            <div onclick="alternarMateria('${d.codigo}')" class="rounded-xl border p-3.5 transition flex flex-col justify-between ${estilo}">
+            <div title="${escaparHtml(textoHover)}" onclick="alternarMateria('${d.codigo}')" class="rounded-xl border p-3.5 transition flex flex-col justify-between ${estilo}">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <span class="text-xs font-bold text-slate-500">${d.codigo}</span>
                   ${badge}
                 </div>
                 <h4 class="text-sm font-bold text-slate-900 leading-snug">${d.nome}</h4>
+                ${bloqueioDetalheHtml}
               </div>
               <div class="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500 font-medium">
                 <span>${d.ha} H/A · ${d.aulas} aulas/sem</span>
