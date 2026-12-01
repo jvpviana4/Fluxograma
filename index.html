@@ -191,6 +191,9 @@
           <button type="button" onclick="sincronizarComPlanejadorNotas()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
             🔄 Puxar do Próximo Semestre
           </button>
+          <button type="button" onclick="sincronizarAvaliacoesComCalendario()" class="px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition">
+            📅 Sincronizar com Calendário
+          </button>
         </div>
       </div>
 
@@ -224,9 +227,14 @@
           <p class="text-xs text-slate-500">Cadastre datas de provas/trabalhos por disciplina e turma e compartilhe com a turma (sincroniza também turmas conjuntas).</p>
         </div>
 
-        <button type="button" onclick="puxarMateriasDoPlanejadorParaCalendario()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
-          🔄 Puxar do Planejador
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="puxarMateriasDoPlanejadorParaCalendario()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
+            🔄 Puxar do Planejador
+          </button>
+          <button type="button" onclick="sincronizarCalendarioComNotas()" class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition">
+            📊 Sincronizar com Notas
+          </button>
+        </div>
       </div>
 
       <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
@@ -4565,6 +4573,142 @@
           </div>
         `;
       }).join('');
+    }
+
+    // =========================================================================
+    // SINCRONIZAÇÃO DE ITENS DE AVALIAÇÃO ENTRE CALCULADORA DE NOTAS E CALENDÁRIO
+    // =========================================================================
+    function extrairItensAvaliacaoDaCalculadora(mat) {
+      normalizarEstruturaMateriaNotas(mat);
+      const itens = [];
+      (mat.grupos || []).forEach(grp => {
+        (grp.itens || []).forEach(it => {
+          const nome = String(it.nome || '').trim();
+          if (nome) itens.push(nome);
+        });
+      });
+      return itens;
+    }
+
+    function sincronizarAvaliacoesComCalendario(notificar = true) {
+      if (!cursoAtual) return;
+      notasMaterias = (notasMaterias || []).map(normalizarEstruturaMateriaNotas);
+
+      const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+      if (Array.isArray(salvo.eventosCalendarioLocal) && eventosCalendarioLocal.length === 0) {
+        eventosCalendarioLocal = salvo.eventosCalendarioLocal;
+      }
+
+      let atualizadas = 0;
+
+      notasMaterias.forEach(mat => {
+        const nomesItens = extrairItensAvaliacaoDaCalculadora(mat);
+        if (nomesItens.length === 0) return;
+
+        let alvoCal = eventosCalendarioLocal.find(c => c.codigo === mat.codigo);
+        if (!alvoCal) {
+          alvoCal = {
+            codigo: mat.codigo,
+            nome: mat.nome || mat.codigo,
+            turma: mat.turma || '',
+            provas: []
+          };
+          eventosCalendarioLocal.push(alvoCal);
+        } else if (mat.turma && !alvoCal.turma) {
+          alvoCal.turma = mat.turma;
+        }
+
+        const anterioresPorTitulo = new Map(
+          (alvoCal.provas || []).map(p => [String(p.titulo || '').trim().toLowerCase(), p])
+        );
+        const anterioresPorIndice = alvoCal.provas || [];
+
+        alvoCal.provas = nomesItens.map((nomeItem, idx) => {
+          const matchTitulo = anterioresPorTitulo.get(nomeItem.toLowerCase());
+          const matchIdx = anterioresPorIndice[idx];
+          const base = matchTitulo || matchIdx || {};
+          return {
+            titulo: nomeItem,
+            data: base.data || '',
+            horario: base.horario || '',
+            local: base.local || ''
+          };
+        });
+
+        atualizadas++;
+      });
+
+      salvarCalendarioLocal();
+      if (notificar) {
+        popularSelectMateriasCalendario();
+        renderizarCalendarioProvas();
+        alert(atualizadas > 0
+          ? `✅ ${atualizadas} disciplina(s) sincronizada(s) da Calculadora de Notas para o Calendário de Provas!`
+          : 'Nenhuma avaliação encontrada na Calculadora de Notas para sincronizar.');
+      }
+    }
+
+    function sincronizarCalendarioComNotas(notificar = true) {
+      if (!cursoAtual) return;
+      notasMaterias = (notasMaterias || []).map(normalizarEstruturaMateriaNotas);
+
+      let atualizadas = 0;
+
+      eventosCalendarioLocal.forEach(calMat => {
+        const provas = Array.isArray(calMat.provas) ? calMat.provas : [];
+        if (provas.length === 0) return;
+
+        let alvoNota = notasMaterias.find(m => m.codigo === calMat.codigo);
+        if (!alvoNota) {
+          alvoNota = {
+            codigo: calMat.codigo,
+            nome: calMat.nome || calMat.codigo,
+            turma: calMat.turma || '',
+            grupos: [
+              {
+                nome: 'Avaliações',
+                peso: 1.0,
+                modo: 'simples',
+                itens: []
+              }
+            ]
+          };
+          notasMaterias.push(alvoNota);
+        } else if (calMat.turma && !alvoNota.turma) {
+          alvoNota.turma = calMat.turma;
+        }
+
+        normalizarEstruturaMateriaNotas(alvoNota);
+        const grupoAlvo = alvoNota.grupos[0] || { nome: 'Avaliações', peso: 1.0, modo: 'simples', itens: [] };
+        const itensAnterioresPorNome = new Map(
+          (grupoAlvo.itens || []).map(it => [String(it.nome || '').trim().toLowerCase(), it])
+        );
+        const itensAnterioresPorIdx = grupoAlvo.itens || [];
+
+        grupoAlvo.itens = provas.map((p, idx) => {
+          const titulo = String(p.titulo || `Avaliação ${idx + 1}`).trim();
+          const matchNome = itensAnterioresPorNome.get(titulo.toLowerCase());
+          const matchIdx = itensAnterioresPorIdx[idx];
+          const anterior = matchNome || matchIdx || {};
+          return {
+            nome: titulo,
+            peso: anterior.peso !== undefined ? Number(anterior.peso) : Number((1 / provas.length).toFixed(4)),
+            nota: anterior.nota !== undefined ? anterior.nota : ''
+          };
+        });
+
+        alvoNota.grupos[0] = grupoAlvo;
+        atualizadas++;
+      });
+
+      salvarNotasAluno();
+      if (notificar) {
+        popularSelectMateriasCalculadora();
+        renderizarCalculadoraNotas();
+        alert(atualizadas > 0
+          ? `✅ ${atualizadas} disciplina(s) sincronizada(s) do Calendário de Provas para a Calculadora de Notas!`
+          : 'Nenhuma prova ou trabalho encontrado no Calendário para sincronizar.');
+      }
     }
 
     inicializar();
