@@ -104,6 +104,10 @@
           <span>📊 Calculadora de Notas</span>
           <span class="text-[10px] uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded">PRO</span>
         </button>
+        <button onclick="abrirCalendarioProvas()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-sm font-semibold hover:bg-amber-100 transition self-start">
+          <span>📅 Calendário de Provas</span>
+          <span class="text-[10px] uppercase tracking-wider bg-amber-600 text-white px-1.5 py-0.5 rounded">PRO</span>
+        </button>
         <button onclick="abrirPlanejador()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition self-start">
           <span>🗓️ Planejar até a Formatura</span>
           <span class="text-[10px] uppercase tracking-wider bg-indigo-500 px-1.5 py-0.5 rounded">PRO</span>
@@ -204,6 +208,37 @@
       <div id="conteudoCalculadoraNotas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll">
         <!-- Renderizado via JS -->
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Calendário de Provas Compartilhado por Turma (PRO) -->
+  <div id="modalCalendarioProvas" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="relative px-6 py-4 pr-14 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+        <button onclick="fecharModal('modalCalendarioProvas')" class="absolute top-3.5 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 text-lg font-bold transition" aria-label="Fechar">✕</button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-extrabold text-slate-900">📅 Calendário de Provas do Semestre</h2>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-600 text-white">PRO</span>
+          </div>
+          <p class="text-xs text-slate-500">Cadastre datas de provas/trabalhos por disciplina e turma e compartilhe com a turma (sincroniza também turmas conjuntas).</p>
+        </div>
+
+        <button type="button" onclick="puxarMateriasDoPlanejadorParaCalendario()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
+          🔄 Puxar do Planejador
+        </button>
+      </div>
+
+      <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
+        <select id="selectAdicionarMateriaCalendario" class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800">
+          <option value="">+ Adicionar disciplina no calendário de provas...</option>
+        </select>
+        <button type="button" onclick="adicionarMateriaNoCalendario()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+          + Incluir Disciplina
+        </button>
+      </div>
+
+      <div id="conteudoCalendarioProvas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll"></div>
     </div>
   </div>
 
@@ -1291,7 +1326,11 @@
       if (setConcluidas.has(disc.codigo)) return { status: 'aprovada', motivo: '' };
 
       if (disc.pre_ch && chAcumulada < disc.pre_ch) {
-        return { status: 'bloqueada', motivo: `Exige ${disc.pre_ch} H/A (atual: ${chAcumulada})` };
+        return {
+          status: 'bloqueada',
+          motivo: `Exige ${disc.pre_ch} H/A (atual: ${chAcumulada})`,
+          detalheTooltip: `Exige ${disc.pre_ch} H/A (atual: ${chAcumulada}) · ${descreverRequisitosCompletos(disc)}`
+        };
       }
 
       const grupos = disc.prereq_grupos || [];
@@ -1303,7 +1342,7 @@
           return {
             status: 'bloqueada',
             motivo: `Falta: ${faltantes.join(', ')}`,
-            detalheTooltip: `Falta concluir: ${faltantesComNome.join(', ')}`
+            detalheTooltip: `Falta concluir: ${faltantesComNome.join(', ')} · ${descreverRequisitosCompletos(disc)}`
           };
         }
       }
@@ -1368,40 +1407,18 @@
             badge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-600 text-white">Apta</span>`;
           }
 
-          const reqResumo = descreverRequisitosCompletos(d);
-          const textoHover = d.estado.status === 'bloqueada' && d.estado.detalheTooltip
-            ? `${d.estado.detalheTooltip} · ${reqResumo}`
-            : reqResumo;
-
-          const bloqueioDetalheHtml = d.estado.status === 'bloqueada'
-            ? (() => {
-                const grupos = d.prereq_grupos || [];
-                const faltantesCod = grupos.length > 0 && !grupos.some(g => g.every(c => aprovadas.has(c)))
-                  ? grupos[0].filter(c => !aprovadas.has(c))
-                  : [];
-                if (faltantesCod.length > 0) {
-                  const itens = faltantesCod.map(c => {
-                    const nm = obterNomeDisciplinaPorCodigo(c);
-                    return `<li><strong class="text-slate-700">${escaparHtml(c)}</strong>${nm ? ` — ${escaparHtml(nm)}` : ''}</li>`;
-                  }).join('');
-                  return `<div class="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600"><span class="font-semibold text-slate-700 block mb-0.5">Pré-requisito pendente:</span><ul class="list-disc pl-4 space-y-0.5 leading-snug">${itens}</ul></div>`;
-                }
-                if (d.pre_ch && chConcluida < d.pre_ch) {
-                  return `<div class="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600">Exige <strong class="text-slate-700">${d.pre_ch} H/A</strong> (você tem ${chConcluida} H/A).</div>`;
-                }
-                return '';
-              })()
+          const attrHoverBloqueada = d.estado.status === 'bloqueada' && d.estado.detalheTooltip
+            ? ` title="${escaparHtml(d.estado.detalheTooltip)}"`
             : '';
 
           return `
-            <div title="${escaparHtml(textoHover)}" onclick="alternarMateria('${d.codigo}')" class="rounded-xl border p-3.5 transition flex flex-col justify-between ${estilo}">
+            <div${attrHoverBloqueada} onclick="alternarMateria('${d.codigo}')" class="rounded-xl border p-3.5 transition flex flex-col justify-between ${estilo}">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-1.5">
                   <span class="text-xs font-bold text-slate-500">${d.codigo}</span>
                   ${badge}
                 </div>
                 <h4 class="text-sm font-bold text-slate-900 leading-snug">${d.nome}</h4>
-                ${bloqueioDetalheHtml}
               </div>
               <div class="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500 font-medium">
                 <span>${d.ha} H/A · ${d.aulas} aulas/sem</span>
@@ -4207,6 +4224,347 @@
         console.error(err);
         alert('Não foi possível ler este PDF. Verifique se é o PDF original do Histórico Escolar emitido pelo CAGR/UFSC.');
       }
+    }
+
+    // =========================================================================
+    // CALENDÁRIO DE PROVAS COLABORATIVO POR TURMA (PRO · calendario_provas_turmas)
+    // =========================================================================
+    let eventosCalendarioLocal = [];
+    let eventosTurmasCache = {};
+
+    async function abrirCalendarioProvas() {
+      if (planoUsuario === 'gratis') {
+        abrirModalPlanos();
+        return;
+      }
+      if (!cursoAtual) return;
+
+      if (ofertasTurmasCache.length === 0) {
+        await carregarOfertasTurmas();
+      }
+
+      const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+      if (Array.isArray(salvo.eventosCalendarioLocal) && eventosCalendarioLocal.length === 0) {
+        eventosCalendarioLocal = salvo.eventosCalendarioLocal;
+      }
+
+      if (eventosCalendarioLocal.length === 0 && semestresPlanejados[0]?.materias?.length > 0) {
+        puxarMateriasDoPlanejadorParaCalendario(false);
+      }
+
+      popularSelectMateriasCalendario();
+      await carregarEventosProvasTurmas();
+      renderizarCalendarioProvas();
+      document.getElementById('modalCalendarioProvas').classList.remove('hidden');
+    }
+
+    function popularSelectMateriasCalendario() {
+      const sel = document.getElementById('selectAdicionarMateriaCalendario');
+      if (!sel || !cursoAtual) return;
+
+      const jaTem = new Set(eventosCalendarioLocal.map(m => m.codigo));
+      const todas = [
+        ...(cursoAtual.disciplinas || []).map(d => ({ codigo: d.codigo, nome: d.nome, tag: `${d.fase}ªF` })),
+        ...(cursoAtual.optativas || []).map(o => ({ codigo: o.codigo, nome: o.nome, tag: 'Opt' }))
+      ].filter(item => !jaTem.has(item.codigo));
+
+      sel.innerHTML = `<option value="">+ Adicionar disciplina no calendário de provas...</option>` +
+        todas.map(item => `<option value="${escaparHtml(item.codigo)}">${escaparHtml(item.codigo)} (${item.tag}) — ${escaparHtml(item.nome)}</option>`).join('');
+    }
+
+    function salvarCalendarioLocal() {
+      if (!cursoAtual) return;
+      const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+      salvo.eventosCalendarioLocal = eventosCalendarioLocal;
+      localStorage.setItem('fx_' + cursoAtual.id, JSON.stringify(salvo));
+    }
+
+    function puxarMateriasDoPlanejadorParaCalendario(notificar = true) {
+      const sem0 = semestresPlanejados[0];
+      if (!sem0 || !sem0.materias || sem0.materias.length === 0) {
+        if (notificar) alert('Adicione disciplinas no primeiro semestre do Planejador antes de puxar.');
+        return;
+      }
+
+      const disciplinas = cursoAtual?.disciplinas || [];
+      const optativas = cursoAtual?.optativas || [];
+      let adicionadas = 0;
+
+      sem0.materias.forEach(cod => {
+        const turmaEscolhida = sem0.turmas?.[cod] || '';
+        const existente = eventosCalendarioLocal.find(m => m.codigo === cod);
+        if (existente) {
+          if (turmaEscolhida && !existente.turma) existente.turma = turmaEscolhida;
+          return;
+        }
+        const info = disciplinas.find(d => d.codigo === cod) || optativas.find(o => o.codigo === cod) || { codigo: cod, nome: cod };
+        eventosCalendarioLocal.push({
+          codigo: cod,
+          nome: info.nome,
+          turma: turmaEscolhida,
+          provas: [{ titulo: 'Prova 1', data: '', horario: '', local: '' }]
+        });
+        adicionadas++;
+      });
+
+      salvarCalendarioLocal();
+      if (notificar) {
+        popularSelectMateriasCalendario();
+        carregarEventosProvasTurmas().then(() => renderizarCalendarioProvas());
+        alert(adicionadas > 0 ? `✅ ${adicionadas} disciplina(s) adicionada(s) ao calendário!` : 'As matérias do semestre já estão no calendário.');
+      }
+    }
+
+    function adicionarMateriaNoCalendario() {
+      const sel = document.getElementById('selectAdicionarMateriaCalendario');
+      const cod = sel?.value;
+      if (!cod || eventosCalendarioLocal.some(m => m.codigo === cod)) return;
+
+      const info = (cursoAtual?.disciplinas || []).find(d => d.codigo === cod) ||
+        (cursoAtual?.optativas || []).find(o => o.codigo === cod) ||
+        { codigo: cod, nome: cod };
+
+      const turmaPlanejada = semestresPlanejados[0]?.turmas?.[cod] || '';
+      eventosCalendarioLocal.push({
+        codigo: cod,
+        nome: info.nome,
+        turma: turmaPlanejada,
+        provas: [{ titulo: 'Prova 1', data: '', horario: '', local: '' }]
+      });
+
+      salvarCalendarioLocal();
+      popularSelectMateriasCalendario();
+      carregarEventosProvasTurmas().then(() => renderizarCalendarioProvas());
+    }
+
+    function removerMateriaCalendario(idx) {
+      eventosCalendarioLocal.splice(idx, 1);
+      salvarCalendarioLocal();
+      popularSelectMateriasCalendario();
+      renderizarCalendarioProvas();
+    }
+
+    function atualizarTurmaCalendario(idx, valor) {
+      const mat = eventosCalendarioLocal[idx];
+      if (!mat) return;
+      mat.turma = String(valor || '').trim().toUpperCase();
+      salvarCalendarioLocal();
+      carregarEventosProvasTurmas().then(() => renderizarCalendarioProvas());
+    }
+
+    function adicionarProvaItem(idx) {
+      const mat = eventosCalendarioLocal[idx];
+      if (!mat) return;
+      const prox = (mat.provas?.length || 0) + 1;
+      mat.provas.push({ titulo: `Prova ${prox}`, data: '', horario: '', local: '' });
+      salvarCalendarioLocal();
+      renderizarCalendarioProvas();
+    }
+
+    function removerProvaItem(idx, pIdx) {
+      const mat = eventosCalendarioLocal[idx];
+      if (!mat || mat.provas.length <= 1) return;
+      mat.provas.splice(pIdx, 1);
+      salvarCalendarioLocal();
+      renderizarCalendarioProvas();
+    }
+
+    function atualizarProvaItem(idx, pIdx, campo, valor) {
+      const item = eventosCalendarioLocal[idx]?.provas?.[pIdx];
+      if (!item) return;
+      item[campo] = valor;
+      salvarCalendarioLocal();
+      renderizarCalendarioProvas();
+    }
+
+    async function carregarEventosProvasTurmas() {
+      eventosTurmasCache = {};
+      if (!cursoAtual || eventosCalendarioLocal.length === 0) return;
+
+      const codigos = [...new Set(eventosCalendarioLocal.map(m => m.codigo))];
+      const { data, error } = await supabaseClient
+        .from('calendario_provas_turmas')
+        .select('*')
+        .eq('universidade', cursoAtual.universidade)
+        .eq('campus', cursoAtual.campus)
+        .in('disciplina_codigo', codigos);
+
+      if (error || !data) return;
+
+      data.forEach(row => {
+        const chaveExata = `${row.disciplina_codigo}_${row.turma}`;
+        const chaveGeral = `${row.disciplina_codigo}_GERAL`;
+        eventosTurmasCache[chaveExata] = row;
+        if (!eventosTurmasCache[chaveGeral]) eventosTurmasCache[chaveGeral] = row;
+
+        const conjuntas = obterTurmasConjuntas(row.disciplina_codigo, row.turma);
+        conjuntas.forEach(tIrma => {
+          const chaveIrma = `${row.disciplina_codigo}_${tIrma}`;
+          if (!eventosTurmasCache[chaveIrma]) {
+            eventosTurmasCache[chaveIrma] = row;
+          }
+        });
+      });
+    }
+
+    async function compartilharCalendarioTurma(idx) {
+      const mat = eventosCalendarioLocal[idx];
+      if (!mat || !cursoAtual) return;
+      if (!usuarioAtual) {
+        alert('Entre na sua conta para compartilhar as datas com a turma.');
+        return;
+      }
+
+      const semRef = semestreReferenciaTurmas || semestreVigenteAtual;
+      const turmasAlvo = mat.turma ? obterTurmasConjuntas(mat.codigo, mat.turma) : ['GERAL'];
+
+      const provasValidas = (mat.provas || [])
+        .map(p => ({
+          titulo: String(p.titulo || 'Avaliação').trim(),
+          data: String(p.data || '').trim(),
+          horario: String(p.horario || '').trim(),
+          local: String(p.local || '').trim()
+        }))
+        .filter(p => p.data || p.titulo);
+
+      const registros = turmasAlvo.map(tCod => ({
+        universidade: cursoAtual.universidade,
+        campus: cursoAtual.campus,
+        semestre_referencia: semRef,
+        disciplina_codigo: mat.codigo,
+        turma: tCod,
+        provas: provasValidas,
+        criado_por: usuarioAtual.id,
+        updated_at: new Date().toISOString()
+      }));
+
+      const { error } = await supabaseClient.from('calendario_provas_turmas').upsert(
+        registros,
+        { onConflict: 'universidade,campus,semestre_referencia,disciplina_codigo,turma' }
+      );
+
+      if (error) {
+        alert('Erro ao compartilhar calendário: ' + error.message);
+        return;
+      }
+
+      await carregarEventosProvasTurmas();
+      renderizarCalendarioProvas();
+      alert(`✅ Datas de provas de ${mat.codigo} compartilhadas com a turma!`);
+    }
+
+    function aplicarCalendarioCompartilhado(idx, chaveCache) {
+      const mat = eventosCalendarioLocal[idx];
+      const modelo = eventosTurmasCache[chaveCache];
+      if (!mat || !modelo || !Array.isArray(modelo.provas)) return;
+
+      mat.provas = modelo.provas.map(p => ({
+        titulo: p.titulo || 'Avaliação',
+        data: p.data || '',
+        horario: p.horario || '',
+        local: p.local || ''
+      }));
+
+      salvarCalendarioLocal();
+      renderizarCalendarioProvas();
+    }
+
+    function formatarDataProvaBr(isoDate) {
+      if (!isoDate) return 'Sem data';
+      const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return isoDate;
+      return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+
+    function renderizarCalendarioProvas() {
+      const container = document.getElementById('conteudoCalendarioProvas');
+      if (!container) return;
+
+      if (eventosCalendarioLocal.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+            <p class="text-base font-extrabold text-slate-800">Nenhuma disciplina no calendário de provas ainda</p>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">
+              Selecione uma disciplina acima ou clique em <strong>"🔄 Puxar do Planejador"</strong> para cadastrar e consultar as datas das provas da turma.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = eventosCalendarioLocal.map((mat, idx) => {
+        const chaveTurma = mat.turma ? `${mat.codigo}_${mat.turma}` : '';
+        const chaveGeral = `${mat.codigo}_GERAL`;
+        const chaveDisponivel = (chaveTurma && eventosTurmasCache[chaveTurma]) ? chaveTurma : (eventosTurmasCache[chaveGeral] ? chaveGeral : '');
+
+        const bannerTurma = chaveDisponivel ? (() => {
+          const listaP = (eventosTurmasCache[chaveDisponivel].provas || [])
+            .map(p => `${p.titulo}: ${formatarDataProvaBr(p.data)}${p.horario ? ` às ${p.horario}` : ''}`)
+            .join(' · ');
+          return `
+            <div class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span>📅 Datas compartilhadas pela turma (${escaparHtml(mat.codigo)}): <strong>${escaparHtml(listaP || 'cadastradas')}</strong></span>
+              <button type="button" onclick="aplicarCalendarioCompartilhado(${idx}, '${escaparHtml(chaveDisponivel)}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] transition">
+                Usar datas da turma
+              </button>
+            </div>
+          `;
+        })() : '';
+
+        const linhasProvas = (mat.provas || []).map((p, pIdx) => `
+          <div class="grid grid-cols-12 gap-2 items-center">
+            <input type="text" value="${escaparHtml(p.titulo)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'titulo', this.value)" placeholder="Ex: P1" class="col-span-4 sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-semibold" />
+            <input type="date" value="${escaparHtml(p.data)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'data', this.value)" class="col-span-4 sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
+            <input type="time" value="${escaparHtml(p.horario)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'horario', this.value)" class="col-span-3 sm:col-span-2 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
+            <input type="text" value="${escaparHtml(p.local)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'local', this.value)" placeholder="Sala / Lab" class="hidden sm:block sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800" />
+            <div class="col-span-1 text-right">
+              <button type="button" onclick="removerProvaItem(${idx}, ${pIdx})" title="Remover data" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-indigo-700">${escaparHtml(mat.codigo)}</span>
+                  <input type="text" value="${escaparHtml(mat.turma || '')}" placeholder="Turma (ex: 01601)" onchange="atualizarTurmaCalendario(${idx}, this.value)" class="text-[11px] uppercase bg-slate-50 border border-slate-300 rounded px-2 py-0.5 w-28 text-slate-700 font-semibold" />
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-slate-900 truncate mt-0.5">${escaparHtml(mat.nome)}</h4>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="compartilharCalendarioTurma(${idx})" class="px-2.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-semibold transition">
+                  🤝 Compartilhar com a turma
+                </button>
+                <button type="button" onclick="removerMateriaCalendario(${idx})" title="Remover disciplina" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs font-bold">
+                  🗑️
+                </button>
+              </div>
+            </div>
+
+            ${bannerTurma}
+
+            <div class="space-y-1.5">
+              <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                <span class="col-span-4 sm:col-span-3">Avaliação</span>
+                <span class="col-span-4 sm:col-span-3">Data</span>
+                <span class="col-span-3 sm:col-span-2">Horário</span>
+                <span class="hidden sm:block sm:col-span-3">Local</span>
+                <span class="col-span-1"></span>
+              </div>
+              ${linhasProvas}
+            </div>
+
+            <div class="pt-1">
+              <button type="button" onclick="adicionarProvaItem(${idx})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                + Adicionar data de prova / trabalho
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     inicializar();
