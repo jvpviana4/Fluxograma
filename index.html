@@ -175,7 +175,7 @@
             <h2 class="text-lg font-extrabold text-slate-900">📊 Calculadora de Notas do Semestre</h2>
             <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-600 text-white">PRO</span>
           </div>
-          <p class="text-xs text-slate-500">Configure os pesos de cada matéria (ou importe do Plano de Ensino / Turma) e veja quanto falta para passar.</p>
+          <p class="text-xs text-slate-500">Monte os grupos de avaliação de cada matéria (ou use o modelo compartilhado pela turma) e veja quanto falta para passar.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
@@ -199,8 +199,6 @@
           + Incluir Disciplina
         </button>
       </div>
-
-      <input type="file" id="inputPlanoEnsinoPdf" accept=".pdf,application/pdf" class="hidden" onchange="processarPlanoEnsinoPdf(event)" />
 
       <!-- Cards das Disciplinas -->
       <div id="conteudoCalculadoraNotas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll">
@@ -386,7 +384,7 @@
             </div>
             <ul class="text-xs text-slate-600 space-y-2 mb-6">
               <li>✓ Leitura automática do Histórico PDF (UFSC)</li>
-              <li>✓ Calculadora de Notas colaborativa e leitura de Plano de Ensino</li>
+              <li>✓ Calculadora de Notas colaborativa por turma</li>
               <li>✓ Simulador Multi-Semestres com horários e prioridade (Art. 42)</li>
               <li>✓ Sincronização na nuvem PC + Celular</li>
             </ul>
@@ -1642,6 +1640,37 @@
       renderizarCalculadoraNotas();
     }
 
+    function obterTurmasConjuntas(codigoDisciplina, turmaCodigo) {
+      const cod = String(codigoDisciplina || '').trim().toUpperCase();
+      const turma = String(turmaCodigo || '').trim().toUpperCase();
+      if (!cod || !turma) return turma ? [turma] : [];
+
+      const todas = ofertasTurmasCache.filter(t => t.disciplina_codigo === cod);
+      const alvo = todas.find(t => t.turma.toUpperCase() === turma);
+      if (!alvo) return [turma];
+
+      const assinatura = (t) => {
+        const hor = (t.blocos || [])
+          .map(b => `${b.dia}-${b.minInicio}-${b.aulas}`)
+          .sort()
+          .join('|');
+        const profs = (t.professores || [])
+          .map(p => p.trim().toLowerCase())
+          .sort()
+          .join('|');
+        return `${hor}::${profs}`;
+      };
+
+      const sigAlvo = assinatura(alvo);
+      if (!sigAlvo || sigAlvo === '::') return [turma];
+
+      const irmas = todas
+        .filter(t => assinatura(t) === sigAlvo)
+        .map(t => t.turma.toUpperCase());
+
+      return irmas.length > 0 ? [...new Set(irmas)].sort() : [turma];
+    }
+
     async function carregarFormulasTurmasDoSemestre() {
       formulasTurmasCache = {};
       if (!cursoAtual || notasMaterias.length === 0) return;
@@ -1661,6 +1690,15 @@
         const chaveGeral = `${row.disciplina_codigo}_GERAL`;
         formulasTurmasCache[chaveExata] = row;
         if (!formulasTurmasCache[chaveGeral]) formulasTurmasCache[chaveGeral] = row;
+
+        // Propaga automaticamente para turmas conjuntas (mesmo horário e professor)
+        const conjuntas = obterTurmasConjuntas(row.disciplina_codigo, row.turma);
+        conjuntas.forEach(tIrma => {
+          const chaveIrma = `${row.disciplina_codigo}_${tIrma}`;
+          if (!formulasTurmasCache[chaveIrma]) {
+            formulasTurmasCache[chaveIrma] = row;
+          }
+        });
       });
     }
 
@@ -1673,7 +1711,7 @@
       if (!mat) return;
       mat.turma = String(valor || '').trim().toUpperCase();
       salvarNotasAluno();
-      renderizarCalculadoraNotas();
+      carregarFormulasTurmasDoSemestre().then(() => renderizarCalculadoraNotas());
     }
 
     function adicionarGrupoNota(matIdx) {
@@ -1757,7 +1795,6 @@
 
     function descreverFormulaResumida(avaliacoesJson) {
       if (!Array.isArray(avaliacoesJson) || avaliacoesJson.length === 0) return '';
-      // Formato agrupado novo
       if (avaliacoesJson[0]?.itens) {
         return avaliacoesJson.map(g => {
           const pctG = Math.round(Number(g.peso || 0) * 100);
@@ -1767,7 +1804,6 @@
           return `${g.nome} ${pctG}% [${sub}]`;
         }).join(' + ');
       }
-      // Formato plano legado
       return avaliacoesJson.map(a => `${a.nome} ${Math.round(Number(a.peso || 0) * 100)}%`).join(' + ');
     }
 
@@ -1805,19 +1841,24 @@
         }))
       }));
 
-      const turmaSalvar = mat.turma || 'GERAL';
       const semRef = semestreReferenciaTurmas || '2027.1';
+      const turmasAlvo = mat.turma ? obterTurmasConjuntas(mat.codigo, mat.turma) : ['GERAL'];
 
-      const { error } = await supabaseClient.from('formulas_turmas').upsert({
+      const registrosUpsert = turmasAlvo.map(tCod => ({
         universidade: cursoAtual.universidade,
         campus: cursoAtual.campus,
         semestre_referencia: semRef,
         disciplina_codigo: mat.codigo,
-        turma: turmaSalvar,
+        turma: tCod,
         avaliacoes: estruturaLimpa,
         criado_por: usuarioAtual.id,
         updated_at: new Date().toISOString()
-      }, { onConflict: 'universidade,campus,semestre_referencia,disciplina_codigo,turma' });
+      }));
+
+      const { error } = await supabaseClient.from('formulas_turmas').upsert(
+        registrosUpsert,
+        { onConflict: 'universidade,campus,semestre_referencia,disciplina_codigo,turma' }
+      );
 
       if (error) {
         alert('Erro ao compartilhar fórmula: ' + error.message);
@@ -1826,7 +1867,11 @@
 
       await carregarFormulasTurmasDoSemestre();
       renderizarCalculadoraNotas();
-      alert(`✅ Fórmula compartilhada para ${mat.codigo} (${turmaSalvar === 'GERAL' ? 'todas as turmas' : 'Turma ' + turmaSalvar})!`);
+
+      const descTurmas = turmasAlvo[0] === 'GERAL'
+        ? 'todas as turmas'
+        : (turmasAlvo.length > 1 ? `turmas conjuntas ${turmasAlvo.join(', ')}` : `Turma ${turmasAlvo[0]}`);
+      alert(`✅ Fórmula compartilhada para ${mat.codigo} (${descTurmas})!`);
     }
 
     function aplicarFormulaCompartilhada(matIdx, chaveCache) {
@@ -1861,160 +1906,6 @@
       delete mat.avaliacoes;
       salvarNotasAluno();
       renderizarCalculadoraNotas();
-    }
-
-    function acionarLeitorPlanoEnsino(matIdx) {
-      materiaAlvoPdfPlano = matIdx;
-      const inp = document.getElementById('inputPlanoEnsinoPdf');
-      if (inp) {
-        inp.value = '';
-        inp.click();
-      }
-    }
-
-    function extrairGruposDeTextoPlanoEnsino(texto) {
-      const gruposDetectados = [];
-
-      // 1. Detecta fórmulas hierárquicas do tipo: MF = 0,7 * (0,3P1 + 0,3P2 + 0,4P3) + 0,3T
-      const regexFormula = /(?:MF|M[ée]dia\s*Final)\s*=\s*([^\n;]{8,140})/i;
-      const matchF = texto.match(regexFormula);
-
-      if (matchF) {
-        const expr = matchF[1];
-        // Extrai blocos com parênteses: ex. 0,7 * (0,3P1 + 0,3P2 + 0,4P3)
-        const regexParen = /(\d[.,]\d+)\s*[×*xX]?\s*\(([^)]+)\)/g;
-        let mp;
-        let exprRestante = expr;
-
-        while ((mp = regexParen.exec(expr)) !== null) {
-          const pesoGrupo = parseFloat(mp[1].replace(',', '.'));
-          const dentro = mp[2];
-          exprRestante = exprRestante.replace(mp[0], ' ');
-
-          const itens = [];
-          const regexTermo = /(\d[.,]\d+)\s*[×*xX]?\s*([A-Za-zÀ-ÿ0-9_]+)/g;
-          let mt;
-          while ((mt = regexTermo.exec(dentro)) !== null) {
-            itens.push({
-              nome: mt[2].trim(),
-              peso: parseFloat(mt[1].replace(',', '.')),
-              nota: ''
-            });
-          }
-
-          if (itens.length > 0 && pesoGrupo > 0 && pesoGrupo <= 1) {
-            const ehProva = itens.every(i => /^P\d/i.test(i.nome));
-            gruposDetectados.push({
-              nome: ehProva ? 'Provas' : 'Avaliações',
-              peso: pesoGrupo,
-              modo: 'ponderada',
-              itens
-            });
-          }
-        }
-
-        // Extrai termos externos aos parênteses: ex. + 0,3T ou + 0,3L
-        const regexExterno = /(\d[.,]\d+)\s*[×*xX]?\s*([A-Za-zÀ-ÿ0-9_]+)/g;
-        let me;
-        while ((me = regexExterno.exec(exprRestante)) !== null) {
-          const pesoExt = parseFloat(me[1].replace(',', '.'));
-          const simbolo = me[2].trim();
-          if (pesoExt <= 0 || pesoExt > 1) continue;
-
-          // Verifica se o texto menciona quantidade de trabalhos/listas (ex: "Três trabalhos", "4 listas")
-          const mapaQtd = { 'dois': 2, 'duas': 2, 'três': 3, 'tres': 3, 'quatro': 4, 'cinco': 5, 'seis': 6 };
-          let qtdItens = 1;
-          let nomeGrupo = simbolo;
-
-          if (/^T/i.test(simbolo)) {
-            nomeGrupo = 'Trabalhos';
-            const mQtd = texto.match(/\b(dois|duas|tr[êe]s|quatro|cinco|seis|\d)\s+trabalhos?\b/i);
-            if (mQtd) {
-              const raw = mQtd[1].toLowerCase();
-              qtdItens = mapaQtd[raw] || Number(raw) || 1;
-            }
-          } else if (/^L/i.test(simbolo)) {
-            nomeGrupo = 'Listas';
-            const mQtd = texto.match(/\b(dois|duas|tr[êe]s|quatro|cinco|seis|\d)\s+listas?\b/i);
-            if (mQtd) {
-              const raw = mQtd[1].toLowerCase();
-              qtdItens = mapaQtd[raw] || Number(raw) || 1;
-            }
-          }
-
-          const itensExt = Array.from({ length: qtdItens }, (_, k) => ({
-            nome: qtdItens > 1 ? `${simbolo.replace(/[^A-Za-z]/g, '') || 'T'}${k + 1}` : simbolo,
-            peso: Number((1 / qtdItens).toFixed(4)),
-            nota: ''
-          }));
-
-          gruposDetectados.push({
-            nome: nomeGrupo,
-            peso: pesoExt,
-            modo: qtdItens > 1 ? 'simples' : 'ponderada',
-            itens: itensExt
-          });
-        }
-
-        if (gruposDetectados.length > 0) return gruposDetectados;
-      }
-
-      // 2. Fallback: busca porcentagens explícitas (ex: P1 30%, Prova 1 (40%), Trabalho 30%)
-      const regexPadrao = /\b(P[1-4]|Prova\s*[1-4]|Trabalho(?:\s*[1-3])?|Listas?|Semin[áa]rio|Projeto|Relat[óo]rio|M[ée]dia\s*Pr[áa]tica)\b[^%\d]{0,18}(\d{1,2}(?:[.,]\d+)?)\s*%/gi;
-      const encontradas = [];
-      const vistos = new Set();
-      let m;
-
-      while ((m = regexPadrao.exec(texto)) !== null) {
-        const nome = m[1].trim();
-        const pct = parseFloat(m[2].replace(',', '.'));
-        if (pct > 0 && pct <= 100 && !vistos.has(nome.toUpperCase())) {
-          vistos.add(nome.toUpperCase());
-          encontradas.push({ nome, peso: Number((pct / 100).toFixed(4)), nota: '' });
-        }
-      }
-
-      if (encontradas.length > 0) {
-        return [{
-          nome: 'Avaliações',
-          peso: 1.0,
-          modo: 'ponderada',
-          itens: encontradas
-        }];
-      }
-
-      return null;
-    }
-
-    async function processarPlanoEnsinoPdf(event) {
-      const file = event.target.files?.[0];
-      if (!file || materiaAlvoPdfPlano === null) return;
-
-      try {
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let texto = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          texto += content.items.map(it => it.str).join(' ') + '\n';
-        }
-
-        const gruposExtraidos = extrairGruposDeTextoPlanoEnsino(texto);
-        if (!gruposExtraidos) {
-          alert('Não encontramos a fórmula explícita neste PDF. Monte os grupos manualmente (ex: Provas 70% e Trabalhos 30%) e clique em "Compartilhar com a turma"!');
-          return;
-        }
-
-        notasMaterias[materiaAlvoPdfPlano].grupos = gruposExtraidos;
-        delete notasMaterias[materiaAlvoPdfPlano].avaliacoes;
-        await salvarNotasAluno();
-        renderizarCalculadoraNotas();
-        alert(`✅ Fórmula extraída do Plano de Ensino (${gruposExtraidos.length} grupo(s))! Confira os pesos e clique em "Compartilhar com a turma" para ajudar seus colegas.`);
-      } catch (err) {
-        console.error(err);
-        alert('Não foi possível ler este PDF do Plano de Ensino.');
-      }
     }
 
     function calcularResumoNotasMateria(mat, mediaAlvo) {
@@ -2213,14 +2104,16 @@
                 <div class="flex items-center gap-2">
                   <span class="text-xs font-extrabold text-indigo-700">${escaparHtml(mat.codigo)}</span>
                   <input type="text" value="${escaparHtml(mat.turma || '')}" placeholder="Turma (ex: 08602)" onchange="atualizarTurmaMateriaNota(${matIdx}, this.value)" class="text-[11px] uppercase bg-slate-50 border border-slate-300 rounded px-2 py-0.5 w-28 text-slate-700 font-semibold" />
+                  ${(() => {
+                    if (!mat.turma) return '';
+                    const conj = obterTurmasConjuntas(mat.codigo, mat.turma);
+                    return conj.length > 1 ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600" title="Turmas conjuntas no mesmo horário e professor">Conjunta: ${escaparHtml(conj.join(' / '))}</span>` : '';
+                  })()}
                 </div>
                 <h4 class="text-sm sm:text-base font-extrabold text-slate-900 truncate mt-0.5">${escaparHtml(mat.nome)}</h4>
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="acionarLeitorPlanoEnsino(${matIdx})" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition">
-                  📄 Ler Plano de Ensino (PDF)
-                </button>
                 <button type="button" onclick="compartilharFormulaTurma(${matIdx})" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition">
                   🤝 Compartilhar com a turma
                 </button>
