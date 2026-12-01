@@ -2392,13 +2392,80 @@
     function buscarTurmasDaDisciplina(codigoDisciplina, semIdx = 0) {
       const cod = String(codigoDisciplina || '').trim().toUpperCase();
       const todas = ofertasTurmasCache.filter(t => t.disciplina_codigo === cod);
+      if (todas.length === 0) return [];
 
-      return [...todas].sort((a, b) => {
+      const assinaturaHorarioProf = (t) => {
+        const hor = (t.blocos || [])
+          .map(b => `${b.dia}-${b.minInicio}-${b.aulas}`)
+          .sort()
+          .join('|');
+        const profs = (t.professores || [])
+          .map(p => p.trim().toLowerCase())
+          .sort()
+          .join('|');
+        return `${hor}::${profs}`;
+      };
+
+      const ordenada = [...todas].sort((a, b) => {
         const pA = calcularPrioridadeMatricula(a, semIdx).nivel;
         const pB = calcularPrioridadeMatricula(b, semIdx).nivel;
         if (pA !== pB) return pA - pB;
         return a.turma.localeCompare(b.turma);
       });
+
+      // Agrupa turmas que compartilham os mesmos horários e professores
+      const gruposPorAssinatura = new Map();
+      ordenada.forEach(t => {
+        const prio = calcularPrioridadeMatricula(t, semIdx);
+        const chave = `${assinaturaHorarioProf(t)}::P${prio.nivel}`;
+        if (!gruposPorAssinatura.has(chave)) {
+          gruposPorAssinatura.set(chave, {
+            representante: { ...t },
+            turmasIrmas: [t.turma],
+            prioridade: prio
+          });
+        } else {
+          gruposPorAssinatura.get(chave).turmasIrmas.push(t.turma);
+        }
+      });
+
+      const gruposOrdenados = Array.from(gruposPorAssinatura.values()).sort((a, b) => {
+        if (a.prioridade.nivel !== b.prioridade.nivel) return a.prioridade.nivel - b.prioridade.nivel;
+        return a.turmasIrmas[0].localeCompare(b.turmasIrmas[0]);
+      });
+
+      const opcoesFinais = [];
+      const melhorProprioCurso = gruposOrdenados.find(g => g.prioridade.nivel <= 5);
+      if (melhorProprioCurso) {
+        opcoesFinais.push({
+          ...melhorProprioCurso.representante,
+          turma: melhorProprioCurso.turmasIrmas[0],
+          turmas_agrupadas: melhorProprioCurso.turmasIrmas,
+          rotulo_grupo: melhorProprioCurso.turmasIrmas.length > 1
+            ? `T.${melhorProprioCurso.turmasIrmas.join(' / ')}`
+            : `T.${melhorProprioCurso.turmasIrmas[0]}`
+        });
+      }
+
+      const alternativa = gruposOrdenados.find(g => {
+        if (!melhorProprioCurso) return true;
+        const sigMelhor = assinaturaHorarioProf(melhorProprioCurso.representante);
+        const sigAtual = assinaturaHorarioProf(g.representante);
+        return sigAtual !== sigMelhor || g.turmasIrmas[0] !== melhorProprioCurso.turmasIrmas[0];
+      });
+
+      if (alternativa) {
+        opcoesFinais.push({
+          ...alternativa.representante,
+          turma: alternativa.turmasIrmas[0],
+          turmas_agrupadas: alternativa.turmasIrmas,
+          rotulo_grupo: alternativa.turmasIrmas.length > 1
+            ? `T.${alternativa.turmasIrmas.join(' / ')}`
+            : `T.${alternativa.turmasIrmas[0]}`
+        });
+      }
+
+      return opcoesFinais.slice(0, 2);
     }
 
     function detectarChoquesNoSemestre(sem, semIdx = 0) {
@@ -2951,16 +3018,17 @@
             const optionsTurma = turmasDisc.map(t => {
               const prio = calcularPrioridadeMatricula(t, idx);
               const estrela = prio.nivel <= 5 ? '★ ' : '';
+              const rotuloTurma = t.rotulo_grupo || `T.${t.turma}`;
               const vagasOpt = t.vagas !== null && t.vagas !== undefined ? ` · ${t.vagas}v` : '';
               const resumoHor = formatarResumoHorarioTurma(t);
               const profTxt = t.professores.length > 0 ? t.professores.join(' / ') : 'Prof. a definir';
-              return `<option value="${escaparHtml(t.turma)}" ${t.turma === turmaSelecionadaCod ? 'selected' : ''}>${estrela}[P.${prio.romano}] T.${escaparHtml(t.turma)}${vagasOpt} · ${escaparHtml(resumoHor)} · ${escaparHtml(profTxt)}</option>`;
+              return `<option value="${escaparHtml(t.turma)}" ${t.turma === turmaSelecionadaCod ? 'selected' : ''}>${estrela}[P.${prio.romano}] ${escaparHtml(rotuloTurma)}${vagasOpt} · ${escaparHtml(resumoHor)} · ${escaparHtml(profTxt)}</option>`;
             }).join('');
 
             seletorTurmaHtml = btnToggleReprovacao + `
               <div onclick="event.stopPropagation()" class="mt-1.5 space-y-1.5">
                 <select onchange="selecionarTurmaSemestre(${idx}, '${d.codigo}', this.value)" aria-label="Escolher turma de ${d.codigo}" class="w-full text-[11px] rounded-md px-2 py-1 bg-white text-slate-800 border border-indigo-200 focus:outline-none">
-                  <option value="">Escolher turma / horário (${turmasDisc.length} opções)...</option>
+                  <option value="">Escolher opção (${turmasDisc.length} opções)...</option>
                   ${optionsTurma}
                 </select>
                 ${turmaSelecionadaObj && prioSelecionada ? `
