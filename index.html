@@ -118,6 +118,7 @@
 
   <!-- Seção de Optativas (Recolhível no Topo) + Grade Curricular por Fases -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <section id="painelProximasProvas" class="hidden bg-white rounded-2xl border border-amber-200 shadow-sm p-5 sm:px-6"></section>
     <details id="secaoOptativas" class="hidden group bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <summary class="list-none cursor-pointer select-none p-5 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 transition">
         <div class="flex items-center gap-3">
@@ -969,6 +970,7 @@
       cursoAtual = null;
       document.getElementById('barraMetricas')?.classList.add('hidden');
       document.getElementById('secaoOptativas')?.classList.add('hidden');
+      document.getElementById('painelProximasProvas')?.classList.add('hidden');
       const container = document.getElementById('gridFases');
       const totalCurriculos = catalogoCurriculos.length;
       const faculdadesUnicas = [...new Set(catalogoCurriculos.map(c => `${c.universidade} (${c.campus})`))];
@@ -1225,10 +1227,14 @@
         semestresPlanejados = parsed.semestresPlanejados || [];
       }
 
+      const salvoInicial = JSON.parse(localStorage.getItem('fx_' + id) || '{}');
+      eventosCalendarioLocal = Array.isArray(salvoInicial.eventosCalendarioLocal) ? salvoInicial.eventosCalendarioLocal : [];
       atualizarAvisoHistorico();
       renderizarGrade();
       renderizarOptativas();
+      renderizarPainelProximasProvas();
       carregarOfertasTurmas();
+      buscarProvasCompartilhadasParaPainel();
     }
 
     function atualizarAvisoHistorico() {
@@ -4285,6 +4291,7 @@
       const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
       salvo.eventosCalendarioLocal = eventosCalendarioLocal;
       localStorage.setItem('fx_' + cursoAtual.id, JSON.stringify(salvo));
+      renderizarPainelProximasProvas();
     }
 
     function puxarMateriasDoPlanejadorParaCalendario(notificar = true) {
@@ -4482,6 +4489,189 @@
       const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (!m) return isoDate;
       return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+
+    let provasCompartilhadasPainel = [];
+
+    function obterCodigosAlvoPainelProvas() {
+      if (!cursoAtual) return [];
+      const codigos = new Set();
+
+      const sem0 = semestresPlanejados?.[0];
+      if (sem0 && Array.isArray(sem0.materias) && sem0.materias.length > 0) {
+        sem0.materias.forEach(c => codigos.add(String(c).trim().toUpperCase()));
+      }
+
+      if (codigos.size === 0) {
+        const chAtual = calcularCHConcluida();
+        (cursoAtual.disciplinas || []).forEach(d => {
+          if (verificarElegibilidade(d, aprovadas, chAtual).status === 'apta') {
+            codigos.add(String(d.codigo).trim().toUpperCase());
+          }
+        });
+      }
+
+      return Array.from(codigos);
+    }
+
+    function mapaNomesDisciplinasCurso() {
+      const mapa = new Map();
+      (cursoAtual?.disciplinas || []).forEach(d => mapa.set(d.codigo, d.nome));
+      (cursoAtual?.optativas || []).forEach(o => mapa.set(o.codigo, o.nome));
+      return mapa;
+    }
+
+    async function buscarProvasCompartilhadasParaPainel() {
+      provasCompartilhadasPainel = [];
+      if (!cursoAtual) return;
+
+      const codigosAlvo = obterCodigosAlvoPainelProvas();
+      if (codigosAlvo.length === 0) return;
+
+      const { data, error } = await supabaseClient
+        .from('calendario_provas_turmas')
+        .select('*')
+        .eq('universidade', cursoAtual.universidade)
+        .eq('campus', cursoAtual.campus)
+        .in('disciplina_codigo', codigosAlvo);
+
+      if (error || !data || data.length === 0) return;
+
+      const nomesMap = mapaNomesDisciplinasCurso();
+      const porDisciplina = new Map();
+
+      data.forEach(row => {
+        const cod = String(row.disciplina_codigo || '').trim().toUpperCase();
+        const turmaRow = String(row.turma || '').trim().toUpperCase();
+        const turmaPlanejada = String(semestresPlanejados?.[0]?.turmas?.[cod] || '').trim().toUpperCase();
+
+        const atual = porDisciplina.get(cod);
+        const ehMaisEspecifica = turmaPlanejada && turmaRow === turmaPlanejada;
+        const jaEhEspecifica = atual && turmaPlanejada && atual.turma === turmaPlanejada;
+
+        if (!atual || (ehMaisEspecifica && !jaEhEspecifica)) {
+          porDisciplina.set(cod, {
+            codigo: cod,
+            nome: nomesMap.get(cod) || cod,
+            turma: turmaRow === 'GERAL' ? '' : turmaRow,
+            provas: Array.isArray(row.provas) ? row.provas : []
+          });
+        }
+      });
+
+      const extraidas = [];
+      porDisciplina.forEach(item => {
+        (item.provas || []).forEach(p => {
+          if (!p?.data) return;
+          const iso = String(p.data).trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+          const hora = String(p.horario || '').trim();
+          extraidas.push({
+            codigo: item.codigo,
+            nome: item.nome,
+            turma: item.turma,
+            titulo: p.titulo || 'Prova',
+            dataIso: iso,
+            horario: hora,
+            local: String(p.local || '').trim(),
+            chaveOrdenacao: `${iso}T${hora || '23:59'}`
+          });
+        });
+      });
+
+      provasCompartilhadasPainel = extraidas;
+      renderizarPainelProximasProvas();
+    }
+
+    function renderizarPainelProximasProvas() {
+      const painel = document.getElementById('painelProximasProvas');
+      if (!painel || !cursoAtual) return;
+
+      const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+      const listaFonte = Array.isArray(eventosCalendarioLocal) && eventosCalendarioLocal.length > 0
+        ? eventosCalendarioLocal
+        : (Array.isArray(salvo.eventosCalendarioLocal) ? salvo.eventosCalendarioLocal : []);
+
+      const provasComData = [];
+      const chavesVistas = new Set();
+
+      const adicionarProva = (item) => {
+        const chave = `${item.codigo}|${item.titulo}|${item.dataIso}|${item.horario}`;
+        if (chavesVistas.has(chave)) return;
+        chavesVistas.add(chave);
+        provasComData.push(item);
+      };
+
+      listaFonte.forEach(mat => {
+        (mat.provas || []).forEach(p => {
+          if (!p?.data) return;
+          const iso = String(p.data).trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+          const hora = String(p.horario || '').trim();
+          adicionarProva({
+            codigo: mat.codigo || '',
+            nome: mat.nome || mat.codigo || '',
+            turma: mat.turma || '',
+            titulo: p.titulo || 'Prova',
+            dataIso: iso,
+            horario: hora,
+            local: String(p.local || '').trim(),
+            chaveOrdenacao: `${iso}T${hora || '23:59'}`
+          });
+        });
+      });
+
+      (provasCompartilhadasPainel || []).forEach(adicionarProva);
+
+      provasComData.sort((a, b) => a.chaveOrdenacao.localeCompare(b.chaveOrdenacao));
+      const proximasDuas = provasComData.slice(0, 2);
+
+      if (proximasDuas.length === 0) {
+        painel.classList.add('hidden');
+        return;
+      }
+
+      painel.classList.remove('hidden');
+      const cardsHtml = proximasDuas.map((item, idx) => {
+        const rotuloOrdem = idx === 0 ? 'Próxima prova' : 'Em seguida';
+        const dataBr = formatarDataProvaBr(item.dataIso);
+        const horaLocalTxt = [
+          item.horario ? `às ${item.horario}` : '',
+          item.local ? `· ${item.local}` : ''
+        ].filter(Boolean).join(' ');
+
+        return `
+          <div class="rounded-xl border border-amber-200/90 bg-amber-50/60 p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 text-[11px] font-bold text-amber-800">
+                <span>${escaparHtml(rotuloOrdem)}</span>
+                <span>·</span>
+                <span class="text-indigo-700">${escaparHtml(item.codigo)}${item.turma ? ` (T.${escaparHtml(item.turma)})` : ''}</span>
+              </div>
+              <p class="text-sm font-extrabold text-slate-900 truncate mt-0.5">${escaparHtml(item.titulo)} — ${escaparHtml(item.nome)}</p>
+              ${horaLocalTxt ? `<p class="text-[11px] text-slate-600 mt-0.5">${escaparHtml(horaLocalTxt)}</p>` : ''}
+            </div>
+            <div class="shrink-0 text-right">
+              <span class="inline-block px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-extrabold">${escaparHtml(dataBr)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      painel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-base">📌</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Próximas Provas do Calendário</h3>
+          </div>
+          <button type="button" onclick="abrirCalendarioProvas()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline">
+            Ver / editar calendário completo
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${cardsHtml}
+        </div>
+      `;
     }
 
     function renderizarCalendarioProvas() {
