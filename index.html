@@ -681,6 +681,146 @@
     let materiaAlvoPdfPlano = null;
     let ofertasTurmasCache = [];
     let semestreReferenciaTurmas = '';
+    // Semestre vigente da grade ativa (semestres anteriores ficam apenas como histórico no banco)
+    let semestreVigenteAtual = '2026.2';
+
+    function normalizarCodigoSemestre(raw) {
+      const limpo = String(raw || '').trim();
+      if (!limpo) return '';
+      if (/^\d{4}\.\d$/.test(limpo)) return limpo;
+      if (/^\d{5}$/.test(limpo)) return `${limpo.slice(0, 4)}.${limpo.slice(4)}`;
+      const m = limpo.match(/^(\d{4})[./-]?([12])$/);
+      return m ? `${m[1]}.${m[2]}` : limpo;
+    }
+
+    async function resolverSemestreVigente() {
+      // 1) Permite sobrescrever rapidamente pela URL (ex: ?sem=2027.1 ou #sem=2027.1) sem editar o código
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qSem = normalizarCodigoSemestre(params.get('sem') || params.get('semestre'));
+        if (qSem && /^\d{4}\.[12]$/.test(qSem)) {
+          semestreVigenteAtual = qSem;
+          return semestreVigenteAtual;
+        }
+        const hashMatch = (window.location.hash || '').match(/sem(?:estre)?=([\d.]+)/i);
+        const hSem = normalizarCodigoSemestre(hashMatch?.[1]);
+        if (hSem && /^\d{4}\.[12]$/.test(hSem)) {
+          semestreVigenteAtual = hSem;
+          return semestreVigenteAtual;
+        }
+      } catch (_) {}
+
+      // 2) Tenta buscar da tabela `configuracoes_sistema` no Supabase (chave: 'semestre_vigente')
+      try {
+        const { data, error } = await supabaseClient
+          .from('configuracoes_sistema')
+          .select('valor')
+          .eq('chave', 'semestre_vigente')
+          .single();
+
+        if (!error && data?.valor) {
+          const dbSem = normalizarCodigoSemestre(data.valor);
+          if (dbSem && /^\d{4}\.[12]$/.test(dbSem)) {
+            semestreVigenteAtual = dbSem;
+            return semestreVigenteAtual;
+          }
+        }
+      } catch (_) {}
+
+      return semestreVigenteAtual;
+    }
+
+    function proximoCodigoSemestre(codSem) {
+      const norm = normalizarCodigoSemestre(codSem) || semestreVigenteAtual;
+      const m = norm.match(/^(\d{4})\.([12])$/);
+      if (!m) return norm;
+      const ano = Number(m[1]);
+      const et = Number(m[2]);
+      return et === 1 ? `${ano}.2` : `${ano + 1}.1`;
+    }
+
+    function obterSemestreAlvoDaColuna(semIdx) {
+      const base = semestreReferenciaTurmas || semestreVigenteAtual;
+      let atual = base;
+      for (let i = 0; i < Number(semIdx || 0); i++) {
+        atual = proximoCodigoSemestre(atual);
+      }
+      return atual;
+    }
+
+    function garantirSemestresAteFormatura() {
+      if (!cursoAtual) return;
+      const disciplinas = cursoAtual.disciplinas || [];
+      const metaOptHa = Number(cursoAtual?.complementares?.optativas_ha || 0);
+      const optHaJaFeita = optativasConcluidas.reduce((acc, o) => acc + Number(o.ha || 0), 0);
+      const maxAulas = Math.max(4, Number(cursoAtual.aulas_max || 28));
+      const horasPorCred = obterHorasPorCredito();
+
+      let acumulado = new Set(aprovadas);
+      let optHaAcumulada = optHaJaFeita;
+
+      const existentes = Array.isArray(semestresPlanejados) ? semestresPlanejados : [];
+      existentes.forEach(s => {
+        (s.materias || []).forEach(c => acumulado.add(c));
+        optHaAcumulada += Number(s.optativas_ha || 0);
+      });
+
+      const novos = [...existentes];
+      let seguranca = 0;
+      while (seguranca < 16) {
+        seguranca++;
+        const faltamObr = disciplinas.filter(d => !acumulado.has(d.codigo));
+        const faltamOptHa = Math.max(0, metaOptHa - optHaAcumulada);
+        if (faltamObr.length === 0 && faltamOptHa <= 0 && novos.length > 0) break;
+
+        const chAcum = disciplinas.filter(d => acumulado.has(d.codigo)).reduce((a, b) => a + b.ha, 0);
+        const aptas = faltamObr.filter(d => verificarElegibilidade(d, acumulado, chAcum).status === 'apta');
+
+        const materiasSem = [];
+        let aulasUsadas = 0;
+
+        for (const d of aptas) {
+          const a = Number(d.aulas || 4);
+          if (aulasUsadas + a <= maxAulas) {
+            materiasSem.push(d.codigo);
+            aulasUsadas += a;
+          }
+        }
+
+        let optSemHa = 0;
+        if (faltamOptHa > 0 && aulasUsadas < maxAulas) {
+          const aulasLivres = maxAulas - aulasUsadas;
+          const credPossiveis = Math.min(Math.floor(faltamOptHa / horasPorCred), aulasLivres);
+          if (credPossiveis > 0) {
+            optSemHa = credPossiveis * horasPorCred;
+          }
+        }
+
+        if (materiasSem.length === 0 && optSemHa === 0) {
+          if (novos.length === 0) {
+            novos.push({ nome: `Semestre ${obterSemestreAlvoDaColuna(0)}`, materias: [], optativas_ha: 0, turmas: {} });
+          }
+          break;
+        }
+
+        const idxNovo = novos.length;
+        novos.push({
+          nome: `Semestre ${obterSemestreAlvoDaColuna(idxNovo)}`,
+          materias: materiasSem,
+          optativas_ha: optSemHa,
+          turmas: {}
+        });
+
+        materiasSem.forEach(c => acumulado.add(c));
+        optHaAcumulada += optSemHa;
+      }
+
+      if (novos.length === 0) {
+        novos.push({ nome: `Semestre ${obterSemestreAlvoDaColuna(0)}`, materias: [], optativas_ha: 0, turmas: {} });
+      }
+
+      semestresPlanejados = novos;
+    }
     let usuarioAtual = null;
     let planoUsuario = 'gratis';
     let planoExpiraEm = null;
@@ -733,6 +873,7 @@
         }
       });
 
+      await resolverSemestreVigente();
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session?.user) {
         usuarioAtual = session.user;
@@ -2313,10 +2454,21 @@
         };
       });
 
-      const semestresEncontrados = [...new Set(ofertasTurmasCache.map(t => t.semestre_referencia).filter(Boolean))].sort();
-      if (semestresEncontrados.length > 0) {
-        const bruto = semestresEncontrados[semestresEncontrados.length - 1];
-        semestreReferenciaTurmas = bruto.length === 5 && !bruto.includes('.') ? `${bruto.slice(0,4)}.${bruto.slice(4)}` : bruto;
+      const semestresNormalizados = [...new Set(
+        ofertasTurmasCache.map(t => normalizarCodigoSemestre(t.semestre_referencia)).filter(Boolean)
+      )].sort();
+
+      const vigentesOuFuturos = semestresNormalizados.filter(s => s >= semestreVigenteAtual);
+      const semestresAtivos = vigentesOuFuturos.length > 0 ? vigentesOuFuturos : semestresNormalizados;
+
+      if (semestresAtivos.length > 0) {
+        semestreReferenciaTurmas = semestresAtivos[semestresAtivos.length - 1];
+        ofertasTurmasCache = ofertasTurmasCache.filter(t => {
+          const sNorm = normalizarCodigoSemestre(t.semestre_referencia);
+          return !sNorm || semestresAtivos.includes(sNorm);
+        });
+      } else {
+        semestreReferenciaTurmas = semestreVigenteAtual;
       }
     }
 
@@ -2741,19 +2893,20 @@
         abrirModalPlanos();
         return;
       }
-      if (semestresPlanejados.length === 0) {
-        semestresPlanejados.push({ nome: 'Próximo Semestre (1)', materias: [], optativas_ha: 0, turmas: {} });
-      }
       if (ofertasTurmasCache.length === 0) {
         await carregarOfertasTurmas();
+      }
+      if (semestresPlanejados.length === 0) {
+        garantirSemestresAteFormatura();
+        salvarProgresso();
       }
       renderizarPlanejador();
       document.getElementById('modalPlanejador').classList.remove('hidden');
     }
 
     function adicionarSemestre() {
-      const idx = semestresPlanejados.length + 1;
-      semestresPlanejados.push({ nome: `Semestre +${idx}`, materias: [], optativas_ha: 0, turmas: {} });
+      const idx = semestresPlanejados.length;
+      semestresPlanejados.push({ nome: `Semestre ${obterSemestreAlvoDaColuna(idx)}`, materias: [], optativas_ha: 0, turmas: {} });
       salvarProgresso();
       renderizarPlanejador();
       const container = document.getElementById('conteudoPlanejador');
@@ -2768,7 +2921,7 @@
       } else {
         semestresPlanejados.splice(semIdx, 1);
         semestresPlanejados.forEach((s, i) => {
-          s.nome = i === 0 ? 'Próximo Semestre (1)' : `Semestre +${i + 1}`;
+          s.nome = `Semestre ${obterSemestreAlvoDaColuna(i)}`;
         });
       }
       salvarProgresso();
@@ -2952,8 +3105,8 @@
         if (btnBuscadorHeader) btnBuscadorHeader.classList.remove('hidden');
         if (bannerRef && textoRef) {
           bannerRef.classList.remove('hidden');
-          const labelSem = semestreReferenciaTurmas || '2027.1';
-          textoRef.innerHTML = `📅 Base de horários: <strong>${escaparHtml(labelSem)}</strong> · Prioridade de matrícula calculada pelo <strong>Art. 42 (Res. 17/CUn/97)</strong>.`;
+          const labelSem = semestreReferenciaTurmas || semestreVigenteAtual;
+          textoRef.innerHTML = `📅 Base de horários: <strong>${escaparHtml(labelSem)}</strong> (semestres encerrados ficam ocultos da grade ativa). Nos semestres seguintes, os horários são uma <strong>previsão baseada no último cadastro e podem mudar</strong> · Prioridade pelo <strong>Art. 42</strong>.`;
         }
       } else {
         if (btnBuscadorHeader) btnBuscadorHeader.classList.add('hidden');
@@ -3116,14 +3269,18 @@
           </div>
         ` : '';
 
+        const ehSemestreFuturoPrevisao = idx > 0;
         const bordaCard = concluiuAqui ? 'border-2 border-emerald-500 ring-2 ring-emerald-100' : 'border border-slate-200';
+        const tagPrevisao = ehSemestreFuturoPrevisao
+          ? `<span class="inline-block mb-1.5 mr-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⏳ Previsão (sujeito a alteração)</span>`
+          : '';
         const tagFormatura = concluiuAqui
-          ? `<span class="inline-block mb-2 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🎓 Semestre de Formatura</span>`
+          ? `<span class="inline-block mb-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🎓 Semestre de Formatura</span>`
           : '';
 
         return `
           <div class="min-w-[320px] max-w-[320px] bg-white rounded-xl ${bordaCard} p-4 flex flex-col max-h-[68vh]">
-            ${tagFormatura}
+            <div class="flex flex-wrap items-center gap-1">${tagFormatura}${tagPrevisao}</div>
             <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-100 gap-2">
               <div>
                 <h4 class="font-bold text-sm text-slate-900">${sem.nome}</h4>
