@@ -238,16 +238,29 @@
         </div>
       </div>
 
-      <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
-        <select id="selectAdicionarMateriaCalendario" class="flex-1 min-w-[220px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800">
-          <option value="">+ Adicionar disciplina no calendário de provas...</option>
-        </select>
-        <button type="button" onclick="adicionarMateriaNoCalendario()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-          + Incluir Disciplina
-        </button>
+      <!-- Abas: Cadastro / Lista vs Vista do Calendário -->
+      <div class="px-6 pt-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1">
+          <button type="button" id="abaCalLista" onclick="alternarAbaCalendario('lista')" class="px-4 py-2 text-xs font-bold rounded-t-lg border-b-2 border-amber-600 text-amber-900 bg-amber-50/60 transition">
+            ✏️ Cadastro e Datas
+          </button>
+          <button type="button" id="abaCalVista" onclick="alternarAbaCalendario('vista')" class="px-4 py-2 text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+            🗓️ Vista do Calendário
+          </button>
+        </div>
+
+        <div id="barraAdicionarMateriaCalendario" class="flex flex-wrap items-center gap-2 pb-2 flex-1 max-w-xl justify-end">
+          <select id="selectAdicionarMateriaCalendario" class="flex-1 min-w-[200px] text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800">
+            <option value="">+ Adicionar disciplina no calendário...</option>
+          </select>
+          <button type="button" onclick="adicionarMateriaNoCalendario()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            + Incluir
+          </button>
+        </div>
       </div>
 
       <div id="conteudoCalendarioProvas" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-100/70 custom-scroll"></div>
+      <div id="vistaCalendarioMensalSemanal" class="hidden p-6 overflow-y-auto flex-1 space-y-5 bg-slate-100/70 custom-scroll"></div>
     </div>
   </div>
 
@@ -4269,6 +4282,9 @@
       popularSelectMateriasCalendario();
       await carregarEventosProvasTurmas();
       renderizarCalendarioProvas();
+      if (abaCalendarioAtual === 'vista') {
+        renderizarVistaCalendarioCompleta();
+      }
       document.getElementById('modalCalendarioProvas').classList.remove('hidden');
     }
 
@@ -4371,7 +4387,7 @@
       const mat = eventosCalendarioLocal[idx];
       if (!mat) return;
       const prox = (mat.provas?.length || 0) + 1;
-      mat.provas.push({ titulo: `Prova ${prox}`, data: '', horario: '', local: '' });
+      mat.provas.push({ titulo: `Prova ${prox}`, data: '', semana_ref: '', horario: '', local: '' });
       salvarCalendarioLocal();
       renderizarCalendarioProvas();
     }
@@ -4623,8 +4639,20 @@
 
       (provasCompartilhadasPainel || []).forEach(adicionarProva);
 
-      provasComData.sort((a, b) => a.chaveOrdenacao.localeCompare(b.chaveOrdenacao));
-      const proximasDuas = provasComData.slice(0, 2);
+      const agora = new Date();
+      const hojeIso = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+      const horaAtualStr = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+      const corteAtual = `${hojeIso}T${horaAtualStr}`;
+
+      const futurasProvas = provasComData.filter(p => {
+        if (p.dataIso > hojeIso) return true;
+        if (p.dataIso < hojeIso) return false;
+        if (!p.horario) return true;
+        return `${p.dataIso}T${p.horario}` >= corteAtual;
+      });
+
+      futurasProvas.sort((a, b) => a.chaveOrdenacao.localeCompare(b.chaveOrdenacao));
+      const proximasDuas = futurasProvas.slice(0, 2);
 
       if (proximasDuas.length === 0) {
         painel.classList.add('hidden');
@@ -4674,6 +4702,290 @@
       `;
     }
 
+    let abaCalendarioAtual = 'lista';
+    let mesVistaCalendario = null;
+    let inicioSemestreLetivoIso = '';
+
+    function alternarAbaCalendario(aba) {
+      abaCalendarioAtual = aba === 'vista' ? 'vista' : 'lista';
+      const btnLista = document.getElementById('abaCalLista');
+      const btnVista = document.getElementById('abaCalVista');
+      const boxLista = document.getElementById('conteudoCalendarioProvas');
+      const boxVista = document.getElementById('vistaCalendarioMensalSemanal');
+      const barraAdd = document.getElementById('barraAdicionarMateriaCalendario');
+
+      if (abaCalendarioAtual === 'vista') {
+        btnVista?.classList.add('border-amber-600', 'text-amber-900', 'bg-amber-50/60');
+        btnVista?.classList.remove('border-transparent', 'text-slate-500');
+        btnLista?.classList.remove('border-amber-600', 'text-amber-900', 'bg-amber-50/60');
+        btnLista?.classList.add('border-transparent', 'text-slate-500');
+        boxLista?.classList.add('hidden');
+        boxVista?.classList.remove('hidden');
+        barraAdd?.classList.add('hidden');
+        renderizarVistaCalendarioCompleta();
+      } else {
+        btnLista?.classList.add('border-amber-600', 'text-amber-900', 'bg-amber-50/60');
+        btnLista?.classList.remove('border-transparent', 'text-slate-500');
+        btnVista?.classList.remove('border-amber-600', 'text-amber-900', 'bg-amber-50/60');
+        btnVista?.classList.add('border-transparent', 'text-slate-500');
+        boxLista?.classList.remove('hidden');
+        boxVista?.classList.add('hidden');
+        barraAdd?.classList.remove('hidden');
+      }
+    }
+
+    function obterInicioSemestrePadrao() {
+      if (inicioSemestreLetivoIso && /^\d{4}-\d{2}-\d{2}$/.test(inicioSemestreLetivoIso)) {
+        return inicioSemestreLetivoIso;
+      }
+      if (cursoAtual) {
+        const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+        if (salvo.inicioSemestreLetivoIso) {
+          inicioSemestreLetivoIso = salvo.inicioSemestreLetivoIso;
+          return inicioSemestreLetivoIso;
+        }
+      }
+      const agora = new Date();
+      const ano = agora.getFullYear();
+      const semAtual = semestreReferenciaTurmas || semestreVigenteAtual || '2026.2';
+      inicioSemestreLetivoIso = semAtual.endsWith('.1') ? `${ano}-03-02` : `${ano}-08-03`;
+      return inicioSemestreLetivoIso;
+    }
+
+    function salvarInicioSemestreLetivo(novaDataIso) {
+      if (!novaDataIso || !/^\d{4}-\d{2}-\d{2}$/.test(novaDataIso)) return;
+      inicioSemestreLetivoIso = novaDataIso;
+      if (cursoAtual) {
+        const salvo = JSON.parse(localStorage.getItem('fx_' + cursoAtual.id) || '{}');
+        salvo.inicioSemestreLetivoIso = inicioSemestreLetivoIso;
+        localStorage.setItem('fx_' + cursoAtual.id, JSON.stringify(salvo));
+      }
+      renderizarVistaCalendarioCompleta();
+    }
+
+    function mudarMesVistaCalendario(delta) {
+      const base = mesVistaCalendario ? new Date(mesVistaCalendario.getFullYear(), mesVistaCalendario.getMonth(), 1) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      mesVistaCalendario = new Date(base.getFullYear(), base.getMonth() + Number(delta || 0), 1);
+      renderizarVistaCalendarioCompleta();
+    }
+
+    function calcularNumeroSemanaDoSemestre(dataObj, inicioSemObj) {
+      const msDia = 24 * 60 * 60 * 1000;
+      const d0 = new Date(inicioSemObj.getFullYear(), inicioSemObj.getMonth(), inicioSemObj.getDate());
+      const d1 = new Date(dataObj.getFullYear(), dataObj.getMonth(), dataObj.getDate());
+      const diffDias = Math.floor((d1 - d0) / msDia);
+      return Math.max(1, Math.floor(diffDias / 7) + 1);
+    }
+
+    function coletarCompromissosCalendario() {
+      const lista = [];
+      const vistos = new Set();
+
+      const addItem = (matCod, matNome, turmaCod, p) => {
+        const titulo = String(p?.titulo || 'Avaliação').trim();
+        const dataIso = String(p?.data || '').trim();
+        const semRef = p?.semana_ref ? Number(p.semana_ref) : null;
+        const horario = String(p?.horario || '').trim();
+        const local = String(p?.local || '').trim();
+        if (!dataIso && !semRef) return;
+
+        const chave = `${matCod}|${titulo}|${dataIso}|${semRef || ''}|${horario}`;
+        if (vistos.has(chave)) return;
+        vistos.add(chave);
+
+        lista.push({
+          codigo: matCod,
+          nome: matNome || matCod,
+          turma: turmaCod || '',
+          titulo,
+          dataIso,
+          semanaRef: semRef,
+          horario,
+          local
+        });
+      };
+
+      (eventosCalendarioLocal || []).forEach(mat => {
+        (mat.provas || []).forEach(p => addItem(mat.codigo, mat.nome, mat.turma, p));
+      });
+
+      Object.values(eventosTurmasCache || {}).forEach(row => {
+        if (!row || !Array.isArray(row.provas)) return;
+        const cod = String(row.disciplina_codigo || '').trim().toUpperCase();
+        const nomeDisc = mapaNomesDisciplinasCurso().get(cod) || cod;
+        const turmaTxt = row.turma && row.turma !== 'GERAL' ? row.turma : '';
+        row.provas.forEach(p => addItem(cod, nomeDisc, turmaTxt, p));
+      });
+
+      return lista;
+    }
+
+    function renderizarVistaCalendarioCompleta() {
+      const container = document.getElementById('vistaCalendarioMensalSemanal');
+      if (!container) return;
+
+      const agora = new Date();
+      const hojeIso = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+
+      if (!mesVistaCalendario) {
+        mesVistaCalendario = new Date(agora.getFullYear(), agora.getMonth(), 1);
+      }
+
+      const inicioStr = obterInicioSemestrePadrao();
+      const [iniAno, iniMes, iniDia] = inicioStr.split('-').map(Number);
+      const inicioSemObj = new Date(iniAno, iniMes - 1, iniDia);
+      const semanaAtualSemestre = calcularNumeroSemanaDoSemestre(agora, inicioSemObj);
+
+      const compromissos = coletarCompromissosCalendario();
+      const porData = new Map();
+      const porSemanaRef = new Map();
+
+      compromissos.forEach(c => {
+        if (c.dataIso && /^\d{4}-\d{2}-\d{2}$/.test(c.dataIso)) {
+          if (!porData.has(c.dataIso)) porData.set(c.dataIso, []);
+          porData.get(c.dataIso).push(c);
+        } else if (c.semanaRef) {
+          if (!porSemanaRef.has(c.semanaRef)) porSemanaRef.set(c.semanaRef, []);
+          porSemanaRef.get(c.semanaRef).push(c);
+        }
+      });
+
+      const anoMes = mesVistaCalendario.getFullYear();
+      const mesIdx = mesVistaCalendario.getMonth();
+      const nomeMes = mesVistaCalendario.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+      const primeiroDiaMes = new Date(anoMes, mesIdx, 1);
+      const diaSemanaInicio = primeiroDiaMes.getDay(); // 0 = Dom
+      const gridInicio = new Date(anoMes, mesIdx, 1 - diaSemanaInicio);
+
+      const semanasGridHtml = [];
+      for (let w = 0; w < 6; w++) {
+        const diasCells = [];
+        let temDiaDoMes = false;
+
+        for (let d = 0; d < 7; d++) {
+          const cellDate = new Date(gridInicio.getFullYear(), gridInicio.getMonth(), gridInicio.getDate() + (w * 7) + d);
+          const dentroDoMes = cellDate.getMonth() === mesIdx;
+          if (dentroDoMes) temDiaDoMes = true;
+
+          const cellIso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
+          const ehHoje = cellIso === hojeIso;
+          const eventosDia = porData.get(cellIso) || [];
+          const semDoSemestre = calcularNumeroSemanaDoSemestre(cellDate, inicioSemObj);
+          const eventosSemRef = d === 0 ? (porSemanaRef.get(semDoSemestre) || []) : [];
+
+          const tooltipLinhas = [
+            `Data: ${formatarDataProvaBr(cellIso)} · Semana ${semDoSemestre} do semestre`,
+            ...eventosDia.map(ev => `${ev.titulo} — ${ev.codigo} (${ev.nome})${ev.horario ? ` às ${ev.horario}` : ''}${ev.local ? ` · ${ev.local}` : ''}`),
+            ...eventosSemRef.map(ev => `Previsto Sem. ${semDoSemestre}: ${ev.titulo} — ${ev.codigo} (${ev.nome})`)
+          ];
+          const attrTitle = (eventosDia.length > 0 || eventosSemRef.length > 0 || ehHoje)
+            ? ` title="${escaparHtml(tooltipLinhas.join('\n'))}"`
+            : ` title="${escaparHtml(`Semana ${semDoSemestre} do semestre`)}"`;
+
+          const marcadores = eventosDia.map(ev =>
+            `<div class="mt-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold truncate">${escaparHtml(ev.codigo)} · ${escaparHtml(ev.titulo)}</div>`
+          ).join('');
+
+          const marcadorSem = eventosSemRef.map(ev =>
+            `<div class="mt-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-semibold truncate">Sem.${semDoSemestre}: ${escaparHtml(ev.codigo)} · ${escaparHtml(ev.titulo)}</div>`
+          ).join('');
+
+          const estiloDia = ehHoje
+            ? 'bg-sky-100/80 border-sky-400 ring-1 ring-sky-300'
+            : (eventosDia.length > 0
+                ? 'bg-amber-50/70 border-amber-300'
+                : (dentroDoMes ? 'bg-white border-slate-200' : 'bg-slate-50/70 border-slate-100 opacity-60'));
+
+          diasCells.push(`
+            <td${attrTitle} class="border p-1.5 align-top h-20 w-[14.28%] transition hover:border-indigo-300 ${estiloDia}">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-extrabold ${ehHoje ? 'px-1.5 py-0.5 rounded-full bg-sky-600 text-white' : (dentroDoMes ? 'text-slate-800' : 'text-slate-400')}">${cellDate.getDate()}</span>
+                <span class="text-[9px] font-semibold text-slate-400">S${semDoSemestre}</span>
+              </div>
+              ${marcadores}
+              ${marcadorSem}
+            </td>
+          `);
+        }
+
+        if (w >= 4 && !temDiaDoMes) break;
+        semanasGridHtml.push(`<tr>${diasCells.join('')}</tr>`);
+      }
+
+      const listaSemRef = compromissos.filter(c => c.semanaRef && !c.dataIso);
+      const cardsSemRefHtml = listaSemRef.length > 0
+        ? listaSemRef.map(ev => {
+            const noPrazo = ev.semanaRef >= semanaAtualSemestre;
+            return `
+              <div class="rounded-xl border p-3 ${noPrazo ? 'bg-indigo-50/70 border-indigo-200' : 'bg-slate-50 border-slate-200 opacity-75'}">
+                <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                  <span class="text-indigo-700">${escaparHtml(ev.codigo)}${ev.turma ? ` (T.${escaparHtml(ev.turma)})` : ''}</span>
+                  <span class="px-2 py-0.5 rounded bg-indigo-600 text-white">Semana ${escaparHtml(ev.semanaRef)}</span>
+                </div>
+                <p class="text-xs font-bold text-slate-900 mt-1">${escaparHtml(ev.titulo)} — ${escaparHtml(ev.nome)}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">${ev.semanaRef === semanaAtualSemestre ? '📍 Esta semana do semestre' : (noPrazo ? `Faltam ${ev.semanaRef - semanaAtualSemestre} semana(s)` : 'Semana já passada')}</p>
+              </div>
+            `;
+          }).join('')
+        : `<p class="text-xs text-slate-400">Nenhuma avaliação cadastrada apenas por semana de referência no momento.</p>`;
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="mudarMesVistaCalendario(-1)" class="w-8 h-8 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">‹</button>
+              <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 capitalize">${escaparHtml(nomeMes)}</h3>
+                <p class="text-[11px] text-slate-500">Hoje: <strong>${formatarDataProvaBr(hojeIso)}</strong> · Semana <strong>${semanaAtualSemestre}</strong> do semestre · Passe o mouse sobre o dia para ver detalhes</p>
+              </div>
+              <button type="button" onclick="mudarMesVistaCalendario(1)" class="w-8 h-8 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">›</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label for="inputInicioSemestreCal" class="text-[11px] font-semibold text-slate-600">Início do semestre:</label>
+              <input id="inputInicioSemestreCal" type="date" value="${escaparHtml(inicioStr)}" onchange="salvarInicioSemestreLetivo(this.value)" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 text-slate-800" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-sky-600 inline-block"></span> Dia de hoje</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500 inline-block"></span> Prova / trabalho com data</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-100 border border-indigo-300 inline-block"></span> Previsão por semana do semestre</span>
+          </div>
+
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full border-collapse min-w-[680px]">
+              <thead>
+                <tr class="bg-slate-100 text-[11px] font-extrabold text-slate-700">
+                  <th class="border border-slate-200 py-2 text-center">Dom</th>
+                  <th class="border border-slate-200 py-2 text-center">Seg</th>
+                  <th class="border border-slate-200 py-2 text-center">Ter</th>
+                  <th class="border border-slate-200 py-2 text-center">Qua</th>
+                  <th class="border border-slate-200 py-2 text-center">Qui</th>
+                  <th class="border border-slate-200 py-2 text-center">Sex</th>
+                  <th class="border border-slate-200 py-2 text-center">Sáb</th>
+                </tr>
+              </thead>
+              <tbody>${semanasGridHtml.join('')}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900">📚 Avaliações por Semana do Semestre (Sem Data Exata)</h4>
+              <p class="text-[11px] text-slate-500">Calculadas a partir do início do semestre (${formatarDataProvaBr(inicioStr)}) · Semana atual do semestre: <strong>Semana ${semanaAtualSemestre}</strong>.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${cardsSemRefHtml}
+          </div>
+        </div>
+      `;
+    }
+
     function renderizarCalendarioProvas() {
       const container = document.getElementById('conteudoCalendarioProvas');
       if (!container) return;
@@ -4710,12 +5022,13 @@
         })() : '';
 
         const linhasProvas = (mat.provas || []).map((p, pIdx) => `
-          <div class="grid grid-cols-12 gap-2 items-center">
-            <input type="text" value="${escaparHtml(p.titulo)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'titulo', this.value)" placeholder="Ex: P1" class="col-span-4 sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-semibold" />
+          <div class="grid grid-cols-12 gap-1.5 sm:gap-2 items-center">
+            <input type="text" value="${escaparHtml(p.titulo)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'titulo', this.value)" placeholder="Ex: P1" class="col-span-3 sm:col-span-2 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800 font-semibold" />
             <input type="date" value="${escaparHtml(p.data)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'data', this.value)" class="col-span-4 sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
-            <input type="time" value="${escaparHtml(p.horario)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'horario', this.value)" class="col-span-3 sm:col-span-2 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
-            <input type="text" value="${escaparHtml(p.local)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'local', this.value)" placeholder="Sala / Lab" class="hidden sm:block sm:col-span-3 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800" />
-            <div class="col-span-1 text-right">
+            <input type="number" min="1" max="24" value="${escaparHtml(p.semana_ref || '')}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'semana_ref', this.value)" placeholder="Sem. (ex: 8)" title="Semana do semestre (quando ainda não há data exata)" class="col-span-2 sm:col-span-2 text-xs bg-amber-50/70 border border-amber-300 rounded-lg px-2 py-1.5 text-slate-800 text-center font-semibold" />
+            <input type="time" value="${escaparHtml(p.horario)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'horario', this.value)" class="hidden sm:block sm:col-span-2 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
+            <input type="text" value="${escaparHtml(p.local)}" onchange="atualizarProvaItem(${idx}, ${pIdx}, 'local', this.value)" placeholder="Sala / Lab" class="hidden sm:block sm:col-span-2 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-800" />
+            <div class="col-span-3 sm:col-span-1 text-right">
               <button type="button" onclick="removerProvaItem(${idx}, ${pIdx})" title="Remover data" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button>
             </div>
           </div>
@@ -4745,12 +5058,13 @@
             ${bannerTurma}
 
             <div class="space-y-1.5">
-              <div class="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
-                <span class="col-span-4 sm:col-span-3">Avaliação</span>
+              <div class="grid grid-cols-12 gap-1.5 sm:gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                <span class="col-span-3 sm:col-span-2">Avaliação</span>
                 <span class="col-span-4 sm:col-span-3">Data</span>
-                <span class="col-span-3 sm:col-span-2">Horário</span>
-                <span class="hidden sm:block sm:col-span-3">Local</span>
-                <span class="col-span-1"></span>
+                <span class="col-span-2 sm:col-span-2 text-center">Sem. Ref.</span>
+                <span class="hidden sm:block sm:col-span-2">Horário</span>
+                <span class="hidden sm:block sm:col-span-2">Local</span>
+                <span class="col-span-3 sm:col-span-1"></span>
               </div>
               ${linhasProvas}
             </div>
