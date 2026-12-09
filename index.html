@@ -112,6 +112,10 @@
           <span>📋 Controle de Faltas</span>
           <span class="text-[10px] uppercase tracking-wider bg-rose-600 text-white px-1.5 py-0.5 rounded">PRO</span>
         </button>
+        <button onclick="abrirGradeSemanalHome()" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50 transition self-start">
+          <span>📅 Grade da Semana</span>
+          <span class="text-[10px] uppercase tracking-wider bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded">PRO</span>
+        </button>
         <button onclick="abrirPlanejador()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition self-start">
           <span>🗓️ Planejar até a Formatura</span>
           <span class="text-[10px] uppercase tracking-wider bg-indigo-500 px-1.5 py-0.5 rounded">PRO</span>
@@ -3129,6 +3133,22 @@
       renderizarPlanejador();
     }
 
+    async function abrirGradeSemanalHome() {
+      if (planoUsuario === 'gratis') {
+        abrirModalPlanos();
+        return;
+      }
+      if (!cursoAtual) return;
+      if (ofertasTurmasCache.length === 0) {
+        await carregarOfertasTurmas();
+      }
+      if (semestresPlanejados.length === 0) {
+        garantirSemestresAteFormatura();
+        salvarProgresso();
+      }
+      abrirGradeHorariaSemestre(0);
+    }
+
     function abrirGradeHorariaSemestre(semIdx) {
       const sem = semestresPlanejados[semIdx];
       if (!sem) return;
@@ -3187,7 +3207,8 @@
         for (let k = 0; k < (it.bloco.aulas || 1); k++) {
           const ini = it.bloco.minInicio + k * 50;
           const fim = ini + 50;
-          const jaExiste = todosSlots.some(s => Math.abs(s.minIni - ini) <= 10);
+          const ehSlot1600 = ini >= 950 && ini < 975;
+          const jaExiste = ehSlot1600 || todosSlots.some(s => Math.abs(s.minIni - ini) <= 10);
           if (!jaExiste) {
             todosSlots.push({
               inicio: formatarMinutosHora(ini),
