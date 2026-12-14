@@ -779,7 +779,7 @@
     let semestresDisponiveisBase = [];
     let semestreReferenciaTurmas = '';
     // Semestre vigente da grade ativa (semestres anteriores ficam apenas como histórico no banco)
-    let semestreVigenteAtual = '2026.2';
+    let semestreVigenteAtual = '2027.1';
 
     function normalizarCodigoSemestre(raw) {
       const limpo = String(raw || '').trim();
@@ -1406,7 +1406,7 @@
           const faltantesComNome = faltantes.map(cod => formatarCodigoComNome(cod));
           return {
             status: 'bloqueada',
-            motivo: `Falta: ${faltantes.join(', ')}`,
+            motivo: `Falta: ${faltantesComNome.join(', ')}`,
             detalheTooltip: `Falta concluir: ${faltantesComNome.join(', ')} · ${descreverRequisitosCompletos(disc)}`
           };
         }
@@ -2137,7 +2137,7 @@
         }))
       }));
 
-      const semRef = semestreReferenciaTurmas || '2027.1';
+      const semRef = semestreReferenciaTurmas || semestreVigenteAtual;
       const turmasAlvo = mat.turma ? obterTurmasConjuntas(mat.codigo, mat.turma) : ['GERAL'];
 
       const registrosUpsert = turmasAlvo.map(tCod => ({
@@ -4811,9 +4811,9 @@
         }
       }
       const agora = new Date();
-      const ano = agora.getFullYear();
-      const semAtual = semestreReferenciaTurmas || semestreVigenteAtual || '2026.2';
-      inicioSemestreLetivoIso = semAtual.endsWith('.1') ? `${ano}-03-02` : `${ano}-08-03`;
+      const semAtual = semestreReferenciaTurmas || semestreVigenteAtual || '2027.1';
+      const anoSem = Number((semAtual.match(/^(\d{4})/) || [])[1]) || agora.getFullYear();
+      inicioSemestreLetivoIso = semAtual.endsWith('.1') ? `${anoSem}-03-02` : `${anoSem}-08-03`;
       return inicioSemestreLetivoIso;
     }
 
